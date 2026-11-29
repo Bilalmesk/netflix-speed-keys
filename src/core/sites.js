@@ -7,24 +7,28 @@ function createSitesModule() {
       label: 'Netflix',
       accent: '#e50914',
       videoStrategy: 'largest',
+      isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
     }),
     crunchyroll: Object.freeze({
       id: 'crunchyroll',
       label: 'Crunchyroll',
       accent: '#f47521',
       videoStrategy: 'largest',
+      isWatchPath: (path) => /\/watch\//.test(path),
     }),
     primevideo: Object.freeze({
       id: 'primevideo',
       label: 'Prime Video',
       accent: '#00a8e1',
       videoStrategy: 'prime',
+      isWatchPath: () => true,
     }),
     youtube: Object.freeze({
       id: 'youtube',
       label: 'YouTube',
       accent: '#ff0000',
       videoStrategy: 'largest',
+      isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
     }),
   });
 

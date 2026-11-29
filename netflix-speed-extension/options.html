@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speed Keys Studio — Settings</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Speed Keys Studio</span>
+        </div>
+        <p class="subtitle">
+          Playback speed and dock preferences. Settings sync across signed-in Chrome profiles.
+        </p>
+      </header>
+
+      <section class="card" aria-labelledby="playback-title">
+        <h2 id="playback-title">Playback</h2>
+
+        <div class="field">
+          <div class="field-copy">
+            <label for="step">Speed step</label>
+            <p class="field-hint">How much the + and − keys change the speed.</p>
+          </div>
+          <select id="step" class="select"></select>
+        </div>
+
+        <label class="check">
+          <input id="show-dock" type="checkbox" />
+          <span>
+            <strong>Show speed dock</strong>
+            <small>Keep a compact speed pill visible on video pages.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="start-collapsed" type="checkbox" />
+          <span>
+            <strong>Start collapsed</strong>
+            <small>Show only the pill until you open the controls.</small>
+          </span>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="sites-title">
+        <h2 id="sites-title">Sites</h2>
+        <p class="field-hint">Turn Speed Keys on or off for each supported site.</p>
+
+        <div class="sites">
+          <label class="site-check">
+            <input id="site-netflix" type="checkbox" />
+            <span class="site-dot site-dot--netflix" aria-hidden="true"></span>
+            <span>Netflix</span>
+          </label>
+          <label class="site-check">
+            <input id="site-crunchyroll" type="checkbox" />
+            <span class="site-dot site-dot--crunchyroll" aria-hidden="true"></span>
+            <span>Crunchyroll</span>
+          </label>
+          <label class="site-check">
+            <input id="site-primevideo" type="checkbox" />
+            <span class="site-dot site-dot--primevideo" aria-hidden="true"></span>
+            <span>Prime Video</span>
+          </label>
+          <label class="site-check">
+            <input id="site-youtube" type="checkbox" />
+            <span class="site-dot site-dot--youtube" aria-hidden="true"></span>
+            <span>YouTube</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="about-title">
+        <h2 id="about-title">About</h2>
+        <p>
+          Speed Keys changes the video element directly. Subtitles follow the player clock, so
+          they stay in sync at every speed.
+        </p>
+        <p class="muted">
+          Version <span id="version"></span> ·
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer"
+            >Source</a
+          >
+        </p>
+        <div class="actions">
+          <button id="reset" type="button" class="secondary">Reset all settings</button>
+          <span id="status" class="status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+    </main>
+
+    <script src="settings-core.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

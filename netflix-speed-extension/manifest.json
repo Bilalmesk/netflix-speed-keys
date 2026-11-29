@@ -1,19 +1,29 @@
 {
   "manifest_version": 3,
-  "name": "Netflix Speed Keys",
-  "version": "1.2.0",
-  "description": "Use + and − to change playback speed on Netflix, Crunchyroll and Prime Video while subtitles stay in sync.",
+  "name": "Speed Keys Studio",
+  "version": "2.0.0",
+  "description": "A speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay in sync.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Speed Keys Studio"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["storage", "activeTab"],
   "content_scripts": [
     {
       "matches": [
         "https://www.netflix.com/*",
         "https://www.crunchyroll.com/*",
-        "https://www.primevideo.com/*"
+        "https://www.primevideo.com/*",
+        "https://www.youtube.com/*"
       ],
       "js": ["content.js"],
       "run_at": "document_start"

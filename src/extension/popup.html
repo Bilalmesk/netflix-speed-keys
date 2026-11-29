@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speed Keys Studio</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Speed Keys</span>
+        </div>
+        <button
+          id="options"
+          type="button"
+          class="icon-button"
+          aria-label="Open Speed Keys settings"
+        >
+          ⚙
+        </button>
+      </header>
+
+      <section id="loading" class="state state--loading" aria-live="polite">
+        Checking this tab…
+      </section>
+
+      <section id="unsupported" class="state" hidden>
+        <h1>No supported player here</h1>
+        <p>
+          Open Netflix, Crunchyroll, Prime Video, or YouTube, then open Speed Keys again.
+        </p>
+        <p class="muted">If you just installed the extension, reload the video tab first.</p>
+        <div class="state-actions">
+          <button id="reload" type="button" class="secondary" hidden>Reload this tab</button>
+          <button id="options-unsupported" type="button" class="secondary">Settings</button>
+        </div>
+      </section>
+
+      <section id="supported" class="state" hidden>
+        <div class="site-row">
+          <span id="site-dot" class="site-dot" aria-hidden="true"></span>
+          <span id="site-label" class="site-label">Site</span>
+          <span id="active-badge" class="badge">Open a video</span>
+        </div>
+
+        <div class="rate-display">
+          <output id="rate" class="rate" aria-live="polite">1×</output>
+          <span class="rate-caption">playback speed</span>
+        </div>
+
+        <div id="presets" class="presets" aria-label="Speed presets"></div>
+
+        <div class="controls">
+          <button id="minus" type="button" class="icon-button" aria-label="Slow down">−</button>
+          <button id="reset" type="button" class="secondary">Reset</button>
+          <button id="plus" type="button" class="icon-button" aria-label="Speed up">+</button>
+        </div>
+
+        <label class="toggle">
+          <input id="site-enabled" type="checkbox" />
+          <span id="site-enabled-label">Enable on this site</span>
+        </label>
+
+        <p id="hint" class="hint">Subtitles follow the video clock.</p>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <footer class="popup-footer">
+        <span id="version"></span>
+      </footer>
+    </main>
+
+    <script src="rate-core.js"></script>
+    <script src="settings-core.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

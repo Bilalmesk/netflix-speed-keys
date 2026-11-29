@@ -1,6 +1,8 @@
 'use strict';
 
 function createStoreModule() {
+  const CHROME_SETTINGS_KEY = 'speedKeysSettings';
+
   function clone(value) {
     if (value === null || value === undefined) return value;
     if (typeof structuredClone === 'function') return structuredClone(value);
@@ -82,7 +84,7 @@ function createStoreModule() {
     };
   }
 
-  return { createMemoryStore, createLocalStore, createChromeStore };
+  return { CHROME_SETTINGS_KEY, createMemoryStore, createLocalStore, createChromeStore };
 }
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -135,10 +135,9 @@ function createAppModule() {
 
     async function updateSettings(patch, { persist = true } = {}) {
       state.settings = settings.mergeSettings(state.settings, patch);
+      syncDock();
 
       if (persist) await settingsStore.set(state.settings);
-
-      syncDock();
 
       if (isEnabled()) {
         scan();
@@ -157,13 +156,16 @@ function createAppModule() {
         settings: state.settings,
         rate: state.rate ?? rate.DEFAULT_RATE,
         rateModule: rate,
-        defaults: settings.DEFAULT_SETTINGS,
+        stepOptions: settings.VALID_STEPS,
+        clampPosition: settings.clampPosition,
         onChange: (value) => setRate(value, 'dock'),
         onStep: (direction) => {
           if (player.scan()) changeRate(direction);
         },
         onSettingsChange: (patch) => updateSettings(patch),
         onResetSettings: () => updateSettings(settings.DEFAULT_SETTINGS),
+        doc,
+        win,
       });
 
       return dock;
