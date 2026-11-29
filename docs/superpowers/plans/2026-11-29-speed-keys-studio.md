@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-29-speed-keys-studio-design.md`
 
+**Status (2026-11-29):** Tasks 1–5 are implemented and verified (`npm run verify`: 40 unit tests, 9 Playwright tests). Task 6: YouTube was live-tested with the extension (dock, keys, popup, site toggle); Prime Video and Crunchyroll v2 re-runs were blocked because the supplied cookie files are no longer present, while their v1.2.0 live runs passed. Review and merge are in progress.
+
 ## Global Constraints
 
 - Runtime dependencies: none.

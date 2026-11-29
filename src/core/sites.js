@@ -38,14 +38,14 @@ function createSitesModule() {
 
   function detectSite(hostname, pathname) {
     const host = String(hostname || '').toLowerCase();
-    const path = String(pathname || '');
+    void pathname;
 
     if (hostMatches(host, 'netflix.com')) {
-      return /(^|\/)watch(\/|$)/.test(path) ? SITES.netflix : null;
+      return SITES.netflix;
     }
 
     if (hostMatches(host, 'crunchyroll.com')) {
-      return /\/watch\//.test(path) ? SITES.crunchyroll : null;
+      return SITES.crunchyroll;
     }
 
     if (hostMatches(host, 'primevideo.com')) {
@@ -53,7 +53,7 @@ function createSitesModule() {
     }
 
     if (hostMatches(host, 'youtube.com')) {
-      return path === '/watch' || path.startsWith('/watch/') ? SITES.youtube : null;
+      return SITES.youtube;
     }
 
     return null;
