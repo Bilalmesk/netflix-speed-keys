@@ -31,7 +31,7 @@ Turn the working three-site speed utility into a small, polished product: a cont
 - Userscript remains a single file; extension remains an unpacked MV3 folder.
 - Shadow DOM for the dock so site CSS cannot break it.
 - Native `<input type="range">` for the slider for accessibility and keyboard support.
-- The extension must request only `storage` and `activeTab`; no broad host permissions.
+- The extension must request only `storage`; no broad host permissions.
 - Settings sync across devices in the extension; localStorage in the userscript.
 - Per-origin rate persistence stays in `localStorage` so reload/episode behavior is unchanged.
 
@@ -82,15 +82,15 @@ A dependency-free modular core plus thin host bootstraps:
 
 - Key press expands the deck briefly, then it collapses back to the pill.
 - Hover/focus keeps it open; `Escape` collapses.
-- The slider updates the video live and persists on release/change.
+- The slider uses a fine `0.05×` granularity, independent of the keyboard step; the key step only controls `+` / `−`.
 - Preset buttons show the active state.
-- Settings gear opens an inline panel: step size, show dock, start collapsed, per-site enable, reset settings.
+- Settings gear opens an inline panel: key step size, show dock, start collapsed, per-site enable, reset settings.
 
 ## Settings
 
 ```js
 {
-  step: 0.25,                 // 0.05 | 0.1 | 0.25 | 0.5
+  step: 0.25,                 // keyboard step: 0.05 | 0.1 | 0.25 | 0.5
   showDock: true,
   startCollapsed: true,
   perSite: {
@@ -124,7 +124,7 @@ Invalid or missing values normalize to defaults. Unknown sites default to enable
 ## Testing
 
 - Node `node:test` unit tests for rate math, settings, key mapping, site detection, store adapters, and the player watcher using a fake video.
-- Playwright E2E against a local harness page with a real `<video>`; covers pill/dock, presets, slider, keyboard, settings persistence, and drag.
+- Playwright E2E against a local harness page with a real `<video>`; covers pill/dock, presets, slider, keyboard, settings persistence, and drag. A second E2E maps `www.youtube.com` to a local HTTPS page, loads the unpacked extension, and covers the content script, popup messaging, and site toggle.
 - GitHub Actions: build, unit tests, E2E on Chromium.
 
 ## Risks

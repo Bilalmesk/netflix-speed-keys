@@ -215,7 +215,7 @@ function createDockModule() {
 
     const stepSelect = element('select', {
       className: 'sk-select',
-      'aria-label': 'Speed step',
+      'aria-label': 'Key step',
     });
     for (const step of stepOptions) {
       stepSelect.append(
@@ -552,6 +552,8 @@ function createDockModule() {
         if (message) hint.textContent = 'subtitles in sync';
         renderVisibility();
       }, 2600);
+
+      announceRate();
     }
 
     function setEnabled(value) {

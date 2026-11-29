@@ -87,7 +87,7 @@
     renderPresets();
 
     const current = state.rate ?? 1;
-    elements.rate.textContent = rate.formatRate(current);
+    elements.rate.textContent = state.enabled ? rate.formatRate(current) : 'Off';
 
     for (const button of presetButtons()) {
       const value = Number(button.dataset.rate);
@@ -103,7 +103,7 @@
     elements.siteEnabledLabel.textContent = `Enable on ${state.site.label}`;
 
     if (!enabled) {
-      elements.hint.textContent = 'Speed Keys is off for this site.';
+      elements.hint.textContent = `Speed Keys is off. Re-enable to apply ${rate.formatRate(current)}.`;
     } else if (!active) {
       elements.hint.textContent = 'Open a video to apply speed.';
     } else {

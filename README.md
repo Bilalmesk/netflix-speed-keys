@@ -68,7 +68,7 @@ The extension uses `chrome.storage.sync` for settings and `localStorage` for the
 
 Open the gear in the dock, the extension popup, or the extension options page.
 
-- **Speed step** — `0.05×`, `0.1×`, `0.25×`, or `0.5×`.
+- **Key step** — `0.05×`, `0.1×`, `0.25×`, or `0.5×`. The slider keeps its own fine `0.05×` granularity.
 - **Show speed dock** — keep the pill visible; when off, key presses still show a short readout.
 - **Start collapsed** — show only the pill until you open the controls.
 - **Sites** — turn Speed Keys on or off per site from the dock, popup, or extension options. A disabled site shows an `Off` pill instead of enforcing the saved speed.

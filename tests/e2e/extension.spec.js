@@ -179,12 +179,14 @@ test('content script, popup messaging, and site toggle work on a supported page'
 
   await popup.locator('#site-enabled').uncheck();
   await expect(dock.locator('.sk-pill-rate')).toHaveText('Off');
+  await expect(popup.locator('#rate')).toHaveText('Off');
 
   await popup.locator('#site-enabled').check();
   await expect
     .poll(() => page.evaluate(() => document.querySelector('video').playbackRate))
     .toBe(2);
   await expect(dock.locator('.sk-pill-rate')).toHaveText('2×');
+  await expect(popup.locator('#rate')).toHaveText('2×');
 
   await popup.close();
   await page.close();
