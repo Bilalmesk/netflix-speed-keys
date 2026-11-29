@@ -38,8 +38,7 @@ function createRateModule() {
 
   function stepRate(current, direction, step) {
     const safeStep = Number(step) > 0 ? Number(step) : 0.25;
-    const base = snapRate(current, safeStep);
-    return clampRate(base + (direction >= 0 ? safeStep : -safeStep));
+    return clampRate(clampRate(current) + (direction >= 0 ? safeStep : -safeStep));
   }
 
   return {

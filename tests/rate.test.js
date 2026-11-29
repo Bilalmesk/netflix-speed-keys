@@ -36,7 +36,7 @@ test('stepRate moves one step and clamps at both ends', () => {
   assert.equal(rate.stepRate(1, 1, 0.25), 1.25);
   assert.equal(rate.stepRate(4, 1, 0.25), 4);
   assert.equal(rate.stepRate(0.25, -1, 0.25), 0.25);
-  assert.equal(rate.stepRate(1.03, 1, 0.1), 1.15);
+  assert.equal(rate.stepRate(1.03, 1, 0.1), 1.13);
 });
 
 test('presets are inside the supported range and include normal speed', () => {
