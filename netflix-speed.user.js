@@ -1506,6 +1506,7 @@ function createDockModule() {
     function setSettingsOpen(open) {
       settingsPanel.hidden = !open;
       settingsToggle.setAttribute('aria-expanded', String(open));
+      if (!open && currentSettings.startCollapsed) collapse();
       renderVisibility();
     }
 
@@ -1690,7 +1691,9 @@ function createDockModule() {
         expand();
         cancel(collapseTimer);
         collapseTimer = schedule(() => {
-          if (!root.matches(':hover') && !root.matches(':focus-within')) collapse();
+          if (!root.matches(':hover') && !root.matches(':focus-within') && !settingsOpen()) {
+            collapse();
+          }
         }, 2400);
       } else {
         expand();
@@ -1735,7 +1738,7 @@ function createDockModule() {
       showDockInput.checked = next.showDock;
       startCollapsedInput.checked = next.startCollapsed;
 
-      if (next.startCollapsed !== previousStartCollapsed) {
+      if (next.startCollapsed !== previousStartCollapsed && !settingsOpen()) {
         collapsed = next.startCollapsed;
         renderCollapsed();
       }

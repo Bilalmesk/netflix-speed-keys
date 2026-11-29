@@ -158,6 +158,26 @@ test('hiding the dock keeps a transient readout available on key presses', async
   await expect(host).toBeHidden();
 });
 
+test('changing start collapsed keeps the settings panel usable', async ({ page }) => {
+  const host = page.locator(HOST);
+
+  await host.locator('.sk-pill-main').click();
+  await host.locator('[aria-label="Speed Keys settings"]').click();
+
+  const startCollapsed = host.locator('.sk-settings input[type=checkbox]').nth(1);
+  await expect(startCollapsed).toBeChecked();
+
+  await startCollapsed.uncheck();
+  await expect(host.locator('.sk-settings')).toBeVisible();
+  await expect(host.locator('.sk-panel')).toBeVisible();
+
+  await startCollapsed.check();
+  await expect(host.locator('.sk-settings')).toBeVisible();
+
+  await host.locator('.sk-close-settings').click();
+  await expect(host.locator('.sk-panel')).toBeHidden();
+});
+
 test('start collapsed can be turned off', async ({ page }) => {
   await page.evaluate(() => {
     localStorage.setItem('speed-keys:settings', JSON.stringify({ startCollapsed: false }));
