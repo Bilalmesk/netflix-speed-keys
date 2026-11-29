@@ -605,7 +605,6 @@ function createDockModule() {
       const next = Number(slider.value);
       updateRate(next);
       onChange(next);
-      announceRate(next);
     });
 
     root.addEventListener('keydown', (event) => {

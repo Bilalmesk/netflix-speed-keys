@@ -906,9 +906,12 @@ function createStylesModule() {
 
     .sk-panel {
       width: 292px;
+      max-height: calc(100vh - 96px);
+      max-height: calc(100dvh - 96px);
       margin-top: 8px;
       padding: 13px 14px 12px;
       border-radius: var(--sk-radius);
+      overflow-y: auto;
     }
 
     .sk-panel[hidden],
@@ -1823,7 +1826,6 @@ function createDockModule() {
       const next = Number(slider.value);
       updateRate(next);
       onChange(next);
-      announceRate(next);
     });
 
     root.addEventListener('keydown', (event) => {
