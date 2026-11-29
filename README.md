@@ -71,8 +71,12 @@ Open the gear in the dock, the extension popup, or the extension options page.
 - **Speed step** — `0.05×`, `0.1×`, `0.25×`, or `0.5×`.
 - **Show speed dock** — keep the pill visible; when off, key presses still show a short readout.
 - **Start collapsed** — show only the pill until you open the controls.
-- **Sites** — turn Speed Keys on or off per site (extension options).
+- **Sites** — turn Speed Keys on or off per site from the dock, popup, or extension options. A disabled site shows an `Off` pill instead of enforcing the saved speed.
 - **Reset all settings** — back to the defaults.
+
+<p align="center">
+  <img src="docs/screenshots/dock-disabled.png" alt="Speed Keys disabled on a site" width="640" />
+</p>
 
 The dock is draggable by its grip. Pointer and arrow-key movement are both supported, the position is clamped to the viewport, and it is remembered across reloads.
 

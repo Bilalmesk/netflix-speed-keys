@@ -36,7 +36,8 @@ Change the playback speed of HTML5 video players on supported streaming sites an
 | Permission | Why it is needed |
 | --- | --- |
 | `storage` | Saves the user's step size, dock visibility, start-collapsed preference, per-site switches, and dock position. In the extension these preferences sync with `chrome.storage.sync`. |
-| `activeTab` | Lets the popup identify the video tab the user opened it on and send that tab a speed change or site toggle. |
+
+The popup talks only to the content scripts declared for the four supported sites; it requests no additional tab or host permission.
 
 ## Host access
 
@@ -92,7 +93,7 @@ No login is required for the YouTube test. Netflix, Crunchyroll, and Prime Video
 - [x] Manifest V3
 - [x] Icons exist at 16/48/128
 - [x] No remote code or `eval`
-- [x] Permissions limited to `storage` and `activeTab`
+- [x] Permissions limited to `storage`
 - [x] Host access limited to four sites
 - [x] Privacy policy drafted
 - [x] Store listing copy drafted

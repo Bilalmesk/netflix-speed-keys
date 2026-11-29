@@ -19,6 +19,10 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+
+      - name: Verify generated artifacts are committed
+        run: git diff --exit-code -- netflix-speed.user.js netflix-speed-extension tests/harness/app.js
+
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

@@ -73,6 +73,10 @@
     if (!state) return;
 
     document.documentElement.style.setProperty('--sk-accent', state.site.accent);
+    document.documentElement.style.setProperty(
+      '--sk-on-accent',
+      state.site.onAccent || '#ffffff',
+    );
     elements.siteDot.style.background = state.site.accent;
     elements.siteLabel.textContent = state.site.label;
 

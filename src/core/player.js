@@ -16,11 +16,12 @@ function createPlayerModule() {
 
   function createPlayer({ getVideo, clampRate, initialRate = null, onRateChange, now = () => Date.now() }) {
     let desiredRate = initialRate === null ? null : clampRate(initialRate);
+    let enabled = true;
     let lastRateKick = 0;
     const watchedVideos = new WeakSet();
 
     function apply(video) {
-      if (!video || desiredRate === null) return;
+      if (!enabled || !video || desiredRate === null) return;
 
       try {
         if ('preservesPitch' in video) {
@@ -50,7 +51,7 @@ function createPlayerModule() {
     }
 
     function handleRateChange(video) {
-      if (desiredRate === null) return;
+      if (!enabled || desiredRate === null) return;
       if (Math.abs(video.playbackRate - desiredRate) <= 0.001) return;
 
       const time = now();
@@ -68,6 +69,23 @@ function createPlayerModule() {
       }
 
       video.addEventListener('ratechange', () => handleRateChange(video), { passive: true });
+    }
+
+    function setEnabled(value) {
+      enabled = Boolean(value);
+      if (!enabled) return enabled;
+
+      const video = getVideo();
+      if (video) {
+        attach(video);
+        apply(video);
+      }
+
+      return enabled;
+    }
+
+    function isEnabled() {
+      return enabled;
     }
 
     function setRate(rate) {
@@ -100,7 +118,7 @@ function createPlayerModule() {
       return video;
     }
 
-    return { attach, apply, getRate, reset, scan, setRate };
+    return { attach, apply, getRate, isEnabled, reset, scan, setEnabled, setRate };
   }
 
   return { createPlayer, MEDIA_EVENTS };

@@ -286,10 +286,27 @@ function createStylesModule() {
 
     .sk-preset:hover { background: rgba(255, 255, 255, 0.11); }
 
+    .sk-root[data-enabled="false"] .sk-pill-rate,
+    .sk-root[data-enabled="false"] .sk-rate {
+      color: var(--sk-muted);
+    }
+
+    .sk-root[data-enabled="false"] .sk-slider,
+    .sk-root[data-enabled="false"] .sk-preset,
+    .sk-root[data-enabled="false"] .sk-action {
+      opacity: 0.48;
+    }
+
+    .sk-preset:disabled,
+    .sk-action:disabled,
+    .sk-slider:disabled {
+      cursor: not-allowed;
+    }
+
     .sk-preset[aria-pressed="true"] {
       border-color: var(--sk-accent);
       background: var(--sk-accent);
-      color: #ffffff;
+      color: var(--sk-on-accent, #ffffff);
     }
 
     .sk-actions {

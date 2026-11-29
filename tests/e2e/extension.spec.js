@@ -3,17 +3,52 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const https = require('node:https');
 const { test, expect, chromium } = require('@playwright/test');
+const selfsigned = require('selfsigned');
 
 const EXTENSION_PATH = path.resolve(__dirname, '../../netflix-speed-extension');
+const SITE_HTML = fs.readFileSync(path.join(__dirname, '../harness/site.html'), 'utf8');
+const SITE_PORT = 4174;
 
 test.describe.configure({ mode: 'serial' });
 
 let context;
 let profileDir;
 let extensionId;
+let siteServer;
 
 test.beforeAll(async () => {
+  const pems = await selfsigned.generate(
+    [{ name: 'commonName', value: 'www.youtube.com' }],
+    {
+      days: 1,
+      keySize: 2048,
+      extensions: [
+        {
+          name: 'subjectAltName',
+          altNames: [{ type: 2, value: 'www.youtube.com' }],
+        },
+      ],
+    },
+  );
+
+  siteServer = https.createServer(
+    { key: pems.private, cert: pems.cert },
+    (request, response) => {
+      if (request.url === '/watch' || request.url?.startsWith('/watch?')) {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        response.end(SITE_HTML);
+        return;
+      }
+
+      response.writeHead(404);
+      response.end('Not found');
+    },
+  );
+
+  await new Promise((resolve) => siteServer.listen(SITE_PORT, '127.0.0.1', resolve));
+
   profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-keys-ext-'));
   context = await chromium.launchPersistentContext(profileDir, {
     channel: 'chromium',
@@ -23,6 +58,8 @@ test.beforeAll(async () => {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
+      '--host-resolver-rules=MAP www.youtube.com 127.0.0.1',
+      '--ignore-certificate-errors',
     ],
   });
 
@@ -43,6 +80,11 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await context?.close();
+
+  if (siteServer) {
+    await new Promise((resolve) => siteServer.close(resolve));
+  }
+
   if (profileDir) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
@@ -98,5 +140,52 @@ test('popup explains when the active tab has no supported player', async () => {
   await expect(page.locator('#unsupported')).toContainText('No supported player here');
   await expect(page.locator('#version')).toHaveText(/^v2\.0\.0$/);
 
+  await page.close();
+});
+
+test('content script, popup messaging, and site toggle work on a supported page', async () => {
+  const page = await context.newPage();
+  await page.goto(`https://www.youtube.com:${SITE_PORT}/watch`);
+
+  const dock = page.locator('#speed-keys-dock');
+  await expect(dock).toBeVisible();
+  await expect(dock.locator('.sk-pill-rate')).toHaveText('1×');
+
+  await page.keyboard.press('+');
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('video').playbackRate))
+    .toBe(1.25);
+
+  const cdp = await context.newCDPSession(page);
+  const popupPromise = context.waitForEvent('page', { timeout: 5_000 });
+  await cdp.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+    background: true,
+  });
+
+  const popup = await popupPromise;
+  await page.bringToFront();
+  await popup.reload();
+
+  await expect(popup.locator('#supported')).toBeVisible();
+  await expect(popup.locator('#site-label')).toHaveText('YouTube');
+  await expect(popup.locator('#rate')).toHaveText('1.25×');
+
+  await popup.locator('.preset', { hasText: '2×' }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('video').playbackRate))
+    .toBe(2);
+  await expect(popup.locator('#rate')).toHaveText('2×');
+
+  await popup.locator('#site-enabled').uncheck();
+  await expect(dock.locator('.sk-pill-rate')).toHaveText('Off');
+
+  await popup.locator('#site-enabled').check();
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('video').playbackRate))
+    .toBe(2);
+  await expect(dock.locator('.sk-pill-rate')).toHaveText('2×');
+
+  await popup.close();
   await page.close();
 });

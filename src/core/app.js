@@ -38,6 +38,8 @@ function createAppModule() {
     }
 
     function syncDock() {
+      player.setEnabled?.(isEnabled());
+
       if (!dock) return;
       dock.setSettings(state.settings);
       dock.setEnabled(isEnabled());
@@ -54,7 +56,7 @@ function createAppModule() {
 
       if (dock) {
         dock.update(next);
-        if (source === 'key' || source === 'dock') dock.flash();
+        if (source === 'key') dock.flash();
       }
 
       return next;
@@ -93,7 +95,7 @@ function createAppModule() {
       const video = player.scan();
       state.active = Boolean(video);
 
-      if (dock) dock.setActive(state.active && isEnabled());
+      if (dock) dock.setActive(state.active);
       return video;
     }
 
@@ -125,12 +127,7 @@ function createAppModule() {
 
       state.settings = next;
       syncDock();
-
-      if (isEnabled()) {
-        scan();
-      } else if (dock) {
-        dock.setActive(false);
-      }
+      scan();
     }
 
     async function updateSettings(patch, { persist = true } = {}) {
@@ -139,12 +136,7 @@ function createAppModule() {
 
       if (persist) await settingsStore.set(state.settings);
 
-      if (isEnabled()) {
-        scan();
-      } else if (dock) {
-        dock.setActive(false);
-      }
-
+      scan();
       return state.settings;
     }
 

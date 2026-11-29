@@ -18,8 +18,7 @@ Speed Keys Studio does not collect, transmit, sell, or share personal data.
 ## Permissions
 
 - `storage` — save and sync the preferences above.
-- `activeTab` — let the popup identify and control the video tab you opened it on.
-- Content scripts on `netflix.com`, `crunchyroll.com`, `primevideo.com`, and `youtube.com` — change the playback rate and render the dock.
+- Content scripts on `netflix.com`, `crunchyroll.com`, `primevideo.com`, and `youtube.com` — change the playback rate and render the dock. The popup talks only to those declared content scripts.
 
 ## Removing data
 

@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-29-speed-keys-studio-design.md`
 
-**Status (2026-11-29):** Tasks 1–5 are implemented and verified (`npm run verify`: 40 unit tests, 9 Playwright tests). Task 6: YouTube was live-tested with the extension (dock, keys, popup, site toggle); Prime Video and Crunchyroll v2 re-runs were blocked because the supplied cookie files are no longer present, while their v1.2.0 live runs passed. Review and merge are in progress.
+**Status (2026-11-29):** Tasks 1–6 are implemented and verified. The code review findings were addressed: disabled-site rate enforcement, slider step reachability, expanded-position clamping, in-dock per-site toggle, extension content-script/popup E2E, active-preset contrast, and the minor lifecycle/registry items. `npm run verify`: 47 unit tests, 14 Playwright tests. YouTube was live-tested (dock, keys, popup, site toggle, SPA navigation); Prime Video and Crunchyroll v2 re-runs were blocked because the supplied cookie files are no longer present, while their v1.2.0 live runs passed.
 
 ## Global Constraints
 

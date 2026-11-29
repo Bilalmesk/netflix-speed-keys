@@ -41,10 +41,16 @@ function createHostModule() {
       createDock: docks.createDock,
       loadRate: () => {
         try {
-          const raw =
-            win.localStorage.getItem('speed-keys:rate') ??
-            win.localStorage.getItem('nf-speed-keys:rate');
-          return rate.parseRate(raw);
+          const current = win.localStorage.getItem('speed-keys:rate');
+          const legacy = win.localStorage.getItem('nf-speed-keys:rate');
+
+          if (current === null && legacy !== null) {
+            win.localStorage.setItem('speed-keys:rate', legacy);
+            win.localStorage.removeItem('nf-speed-keys:rate');
+            return rate.parseRate(legacy);
+          }
+
+          return rate.parseRate(current ?? legacy);
         } catch {
           return null;
         }
@@ -61,7 +67,9 @@ function createHostModule() {
       win,
     });
 
-    const ready = app.start().catch(() => {});
+    const ready = app.start().catch((error) => {
+      if (globalThis.console?.warn) console.warn('[Speed Keys] start failed', error);
+    });
 
     return { app, site, rate, settings, player, ready };
   }

@@ -33,7 +33,9 @@ function createRateModule() {
   function snapRate(value, step) {
     const safeStep = Number(step) > 0 ? Number(step) : 0.25;
     const clamped = clampRate(value);
-    const snapped = MIN_RATE + Math.round((clamped - MIN_RATE) / safeStep) * safeStep;
+    if (clamped <= MIN_RATE) return MIN_RATE;
+
+    const snapped = Math.round(clamped / safeStep) * safeStep;
     return clampRate(snapped);
   }
 

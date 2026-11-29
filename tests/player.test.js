@@ -112,3 +112,20 @@ test('reset returns to normal speed', () => {
   assert.equal(player.reset(), 1);
   assert.equal(video.playbackRate, 1);
 });
+
+test('a disabled player does not apply or enforce a rate', () => {
+  const { player, video } = createPlayer({ initialRate: 2 });
+
+  player.setEnabled(false);
+  player.scan();
+  assert.equal(video.playbackRate, 1);
+
+  player.setRate(1.5);
+  video.playbackRate = 1;
+  video.emit('playing');
+  assert.equal(video.playbackRate, 1);
+
+  player.setEnabled(true);
+  assert.equal(video.playbackRate, 1.5);
+  assert.equal(player.isEnabled(), true);
+});

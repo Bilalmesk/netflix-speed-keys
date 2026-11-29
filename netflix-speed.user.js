@@ -51,7 +51,9 @@ function createRateModule() {
   function snapRate(value, step) {
     const safeStep = Number(step) > 0 ? Number(step) : 0.25;
     const clamped = clampRate(value);
-    const snapped = MIN_RATE + Math.round((clamped - MIN_RATE) / safeStep) * safeStep;
+    if (clamped <= MIN_RATE) return MIN_RATE;
+
+    const snapped = Math.round(clamped / safeStep) * safeStep;
     return clampRate(snapped);
   }
 
@@ -263,6 +265,7 @@ function createSitesModule() {
       id: 'netflix',
       label: 'Netflix',
       accent: '#e50914',
+      onAccent: '#ffffff',
       videoStrategy: 'largest',
       isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
     }),
@@ -270,6 +273,7 @@ function createSitesModule() {
       id: 'crunchyroll',
       label: 'Crunchyroll',
       accent: '#f47521',
+      onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => /\/watch\//.test(path),
     }),
@@ -277,6 +281,7 @@ function createSitesModule() {
       id: 'primevideo',
       label: 'Prime Video',
       accent: '#00a8e1',
+      onAccent: '#111318',
       videoStrategy: 'prime',
       isWatchPath: () => true,
     }),
@@ -284,6 +289,7 @@ function createSitesModule() {
       id: 'youtube',
       label: 'YouTube',
       accent: '#ff0000',
+      onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
     }),
@@ -428,11 +434,12 @@ function createPlayerModule() {
 
   function createPlayer({ getVideo, clampRate, initialRate = null, onRateChange, now = () => Date.now() }) {
     let desiredRate = initialRate === null ? null : clampRate(initialRate);
+    let enabled = true;
     let lastRateKick = 0;
     const watchedVideos = new WeakSet();
 
     function apply(video) {
-      if (!video || desiredRate === null) return;
+      if (!enabled || !video || desiredRate === null) return;
 
       try {
         if ('preservesPitch' in video) {
@@ -462,7 +469,7 @@ function createPlayerModule() {
     }
 
     function handleRateChange(video) {
-      if (desiredRate === null) return;
+      if (!enabled || desiredRate === null) return;
       if (Math.abs(video.playbackRate - desiredRate) <= 0.001) return;
 
       const time = now();
@@ -480,6 +487,23 @@ function createPlayerModule() {
       }
 
       video.addEventListener('ratechange', () => handleRateChange(video), { passive: true });
+    }
+
+    function setEnabled(value) {
+      enabled = Boolean(value);
+      if (!enabled) return enabled;
+
+      const video = getVideo();
+      if (video) {
+        attach(video);
+        apply(video);
+      }
+
+      return enabled;
+    }
+
+    function isEnabled() {
+      return enabled;
     }
 
     function setRate(rate) {
@@ -512,7 +536,7 @@ function createPlayerModule() {
       return video;
     }
 
-    return { attach, apply, getRate, reset, scan, setRate };
+    return { attach, apply, getRate, isEnabled, reset, scan, setEnabled, setRate };
   }
 
   return { createPlayer, MEDIA_EVENTS };
@@ -559,6 +583,8 @@ function createAppModule() {
     }
 
     function syncDock() {
+      player.setEnabled?.(isEnabled());
+
       if (!dock) return;
       dock.setSettings(state.settings);
       dock.setEnabled(isEnabled());
@@ -575,7 +601,7 @@ function createAppModule() {
 
       if (dock) {
         dock.update(next);
-        if (source === 'key' || source === 'dock') dock.flash();
+        if (source === 'key') dock.flash();
       }
 
       return next;
@@ -614,7 +640,7 @@ function createAppModule() {
       const video = player.scan();
       state.active = Boolean(video);
 
-      if (dock) dock.setActive(state.active && isEnabled());
+      if (dock) dock.setActive(state.active);
       return video;
     }
 
@@ -646,12 +672,7 @@ function createAppModule() {
 
       state.settings = next;
       syncDock();
-
-      if (isEnabled()) {
-        scan();
-      } else if (dock) {
-        dock.setActive(false);
-      }
+      scan();
     }
 
     async function updateSettings(patch, { persist = true } = {}) {
@@ -660,12 +681,7 @@ function createAppModule() {
 
       if (persist) await settingsStore.set(state.settings);
 
-      if (isEnabled()) {
-        scan();
-      } else if (dock) {
-        dock.setActive(false);
-      }
-
+      scan();
       return state.settings;
     }
 
@@ -1075,10 +1091,27 @@ function createStylesModule() {
 
     .sk-preset:hover { background: rgba(255, 255, 255, 0.11); }
 
+    .sk-root[data-enabled="false"] .sk-pill-rate,
+    .sk-root[data-enabled="false"] .sk-rate {
+      color: var(--sk-muted);
+    }
+
+    .sk-root[data-enabled="false"] .sk-slider,
+    .sk-root[data-enabled="false"] .sk-preset,
+    .sk-root[data-enabled="false"] .sk-action {
+      opacity: 0.48;
+    }
+
+    .sk-preset:disabled,
+    .sk-action:disabled,
+    .sk-slider:disabled {
+      cursor: not-allowed;
+    }
+
     .sk-preset[aria-pressed="true"] {
       border-color: var(--sk-accent);
       background: var(--sk-accent);
-      color: #ffffff;
+      color: var(--sk-on-accent, #ffffff);
     }
 
     .sk-actions {
@@ -1248,6 +1281,7 @@ function createDockModule() {
     let flashing = false;
     let flashTimer = 0;
     let collapseTimer = 0;
+    let positionSaveTimer = 0;
     let dragState = null;
 
     function element(tag, attrs = {}, children = []) {
@@ -1335,6 +1369,7 @@ function createDockModule() {
       dataset: { collapsed: String(collapsed), visible: 'false', flash: 'false' },
     });
     root.style.setProperty('--sk-accent', site.accent || '#e50914');
+    root.style.setProperty('--sk-on-accent', site.onAccent || '#ffffff');
 
     const pillRate = element('span', {
       className: 'sk-pill-rate',
@@ -1366,7 +1401,7 @@ function createDockModule() {
       className: 'sk-slider',
       min: String(rateModule.MIN_RATE),
       max: String(rateModule.MAX_RATE),
-      step: String(currentSettings.step),
+      step: '0.05',
       value: String(currentRate),
       'aria-label': 'Playback speed',
     });
@@ -1446,8 +1481,18 @@ function createDockModule() {
       onSettingsChange({ step: Number(stepSelect.value) });
     });
 
+    const siteEnabledInput = element('input', {
+      type: 'checkbox',
+      id: 'sk-site-enabled',
+      checked: currentSettings.perSite[site.id] !== false,
+    });
+    siteEnabledInput.addEventListener('change', () => {
+      onSettingsChange({ perSite: { [site.id]: siteEnabledInput.checked } });
+    });
+
     const showDockInput = element('input', {
       type: 'checkbox',
+      id: 'sk-show-dock',
       checked: currentSettings.showDock,
     });
     showDockInput.addEventListener('change', () => {
@@ -1456,6 +1501,7 @@ function createDockModule() {
 
     const startCollapsedInput = element('input', {
       type: 'checkbox',
+      id: 'sk-start-collapsed',
       checked: currentSettings.startCollapsed,
     });
     startCollapsedInput.addEventListener('change', () => {
@@ -1483,7 +1529,11 @@ function createDockModule() {
       { className: 'sk-settings', id: 'sk-settings', hidden: true },
       [
         element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Step' }),
+          element('span', { text: `Enable on ${site.label}` }),
+          siteEnabledInput,
+        ]),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Key step' }),
           stepSelect,
         ]),
         element('label', { className: 'sk-field' }, [
@@ -1506,6 +1556,7 @@ function createDockModule() {
     function setSettingsOpen(open) {
       settingsPanel.hidden = !open;
       settingsToggle.setAttribute('aria-expanded', String(open));
+      if (!open) restoreFocus();
       if (!open && currentSettings.startCollapsed) collapse();
       renderVisibility();
     }
@@ -1602,8 +1653,8 @@ function createDockModule() {
     }
 
     function renderVisibility() {
-      const persistent = currentSettings.showDock && enabled && active;
-      const transient = (flashing || settingsOpen()) && enabled && active;
+      const persistent = active && (currentSettings.showDock || !enabled);
+      const transient = active && (flashing || settingsOpen());
       const visible = persistent || transient;
 
       host.style.display = visible ? 'block' : 'none';
@@ -1616,11 +1667,13 @@ function createDockModule() {
       panel.hidden = collapsed;
       root.dataset.collapsed = String(collapsed);
       pillMain.setAttribute('aria-expanded', String(!collapsed));
+
+      const stateLabel = enabled
+        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+        : `Speed Keys is off for ${site.label}`;
       pillMain.setAttribute(
         'aria-label',
-        `Playback speed ${Number(currentRate.toFixed(2))} times. ${
-          collapsed ? 'Expand' : 'Collapse'
-        } controls.`,
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
       );
     }
 
@@ -1628,12 +1681,29 @@ function createDockModule() {
       collapsed = false;
       renderCollapsed();
       cancel(collapseTimer);
+      applyPosition(currentSettings.position);
     }
 
     function collapse() {
       collapsed = true;
       renderCollapsed();
       cancel(collapseTimer);
+      restoreFocus();
+      applyPosition(currentSettings.position);
+    }
+
+    function restoreFocus() {
+      const active = shadow.activeElement;
+      if (!active) return;
+
+      if (settingsPanel.contains(active) && settingsPanel.hidden) {
+        settingsToggle.focus();
+        return;
+      }
+
+      if (panel.contains(active) && panel.hidden) {
+        pillMain.focus();
+      }
     }
 
     pillMain.addEventListener('click', () => {
@@ -1649,21 +1719,31 @@ function createDockModule() {
       }, 0);
     }
 
-    function updateRate(value) {
-      currentRate = rateModule.clampRate(value);
-
-      const text = rateModule.formatRate(currentRate);
+    function renderRate() {
+      const text = enabled ? rateModule.formatRate(currentRate) : 'Off';
       pillRate.textContent = text;
       panelRate.textContent = text;
+      slider.setAttribute(
+        'aria-valuetext',
+        enabled ? `${Number(currentRate.toFixed(2))} times speed` : 'Speed Keys is off',
+      );
+
+      const stateLabel = enabled
+        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+        : `Speed Keys is off for ${site.label}`;
+      pillMain.setAttribute(
+        'aria-label',
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
+      );
+    }
+
+    function updateRate(value) {
+      currentRate = rateModule.clampRate(value);
       slider.value = String(currentRate);
 
       const progress =
         ((currentRate - rateModule.MIN_RATE) / (rateModule.MAX_RATE - rateModule.MIN_RATE)) * 100;
       slider.style.setProperty('--sk-slider-progress', `${progress.toFixed(2)}%`);
-      slider.setAttribute(
-        'aria-valuetext',
-        `${Number(currentRate.toFixed(2))} times speed`,
-      );
 
       for (const [preset, button] of presetButtons) {
         button.setAttribute(
@@ -1672,12 +1752,25 @@ function createDockModule() {
         );
       }
 
-      pillMain.setAttribute(
-        'aria-label',
-        `Playback speed ${Number(currentRate.toFixed(2))} times. ${
-          collapsed ? 'Expand' : 'Collapse'
-        } controls.`,
-      );
+      renderRate();
+    }
+
+    function renderEnabledState() {
+      root.dataset.enabled = String(enabled);
+
+      const disabled = !enabled;
+      for (const button of presetButtons.values()) button.disabled = disabled;
+      minus.disabled = disabled;
+      reset.disabled = disabled;
+      plus.disabled = disabled;
+      slider.disabled = disabled;
+      siteEnabledInput.checked = enabled;
+
+      hint.textContent = enabled
+        ? 'subtitles in sync'
+        : `Speed Keys is off for ${site.label}.`;
+
+      updateRate(currentRate);
     }
 
     function flash(message) {
@@ -1690,10 +1783,16 @@ function createDockModule() {
       if (currentSettings.startCollapsed) {
         expand();
         cancel(collapseTimer);
-        collapseTimer = schedule(() => {
-          if (!root.matches(':hover') && !root.matches(':focus-within') && !settingsOpen()) {
-            collapse();
+        collapseTimer = schedule(function tryCollapse() {
+          if (
+            root.matches(':hover') ||
+            root.matches(':focus-within') ||
+            settingsOpen()
+          ) {
+            collapseTimer = schedule(tryCollapse, 800);
+            return;
           }
+          collapse();
         }, 2400);
       } else {
         expand();
@@ -1716,6 +1815,7 @@ function createDockModule() {
         cancel(flashTimer);
         cancel(collapseTimer);
       }
+      renderEnabledState();
       renderVisibility();
     }
 
@@ -1733,8 +1833,8 @@ function createDockModule() {
       const previousStartCollapsed = currentSettings.startCollapsed;
       currentSettings = next;
 
-      slider.step = String(next.step);
       stepSelect.value = String(next.step);
+      siteEnabledInput.checked = next.perSite[site.id] !== false;
       showDockInput.checked = next.showDock;
       startCollapsedInput.checked = next.startCollapsed;
 
@@ -1802,6 +1902,11 @@ function createDockModule() {
       }
     }
 
+    function queuePositionSave(position) {
+      cancel(positionSaveTimer);
+      positionSaveTimer = schedule(() => onSettingsChange({ position }), 300);
+    }
+
     function moveWithKeyboard(event) {
       const distance = 15;
       let dx = 0;
@@ -1821,7 +1926,7 @@ function createDockModule() {
       host.style.right = 'auto';
       host.style.left = `${next.x}px`;
       host.style.top = `${next.y}px`;
-      onSettingsChange({ position: next });
+      queuePositionSave(next);
       live.textContent = 'Speed Keys moved';
     }
 
@@ -1888,6 +1993,7 @@ function createDockModule() {
       destroy() {
         cancel(flashTimer);
         cancel(collapseTimer);
+        cancel(positionSaveTimer);
         doc.removeEventListener('fullscreenchange', mountHost, true);
         doc.removeEventListener('webkitfullscreenchange', mountHost, true);
         win.removeEventListener('resize', handleResize);
@@ -2013,10 +2119,16 @@ function createHostModule() {
       createDock: docks.createDock,
       loadRate: () => {
         try {
-          const raw =
-            win.localStorage.getItem('speed-keys:rate') ??
-            win.localStorage.getItem('nf-speed-keys:rate');
-          return rate.parseRate(raw);
+          const current = win.localStorage.getItem('speed-keys:rate');
+          const legacy = win.localStorage.getItem('nf-speed-keys:rate');
+
+          if (current === null && legacy !== null) {
+            win.localStorage.setItem('speed-keys:rate', legacy);
+            win.localStorage.removeItem('nf-speed-keys:rate');
+            return rate.parseRate(legacy);
+          }
+
+          return rate.parseRate(current ?? legacy);
         } catch {
           return null;
         }
@@ -2033,7 +2145,9 @@ function createHostModule() {
       win,
     });
 
-    const ready = app.start().catch(() => {});
+    const ready = app.start().catch((error) => {
+      if (globalThis.console?.warn) console.warn('[Speed Keys] start failed', error);
+    });
 
     return { app, site, rate, settings, player, ready };
   }

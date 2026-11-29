@@ -21,7 +21,12 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
           const state = host.app.getState();
           sendResponse({
             ok: true,
-            site: { id: host.site.id, label: host.site.label, accent: host.site.accent },
+            site: {
+              id: host.site.id,
+              label: host.site.label,
+              accent: host.site.accent,
+              onAccent: host.site.onAccent,
+            },
             rate: state.rate,
             settings: state.settings,
             active: state.active,

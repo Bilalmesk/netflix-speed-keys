@@ -144,7 +144,7 @@ test('hiding the dock keeps a transient readout available on key presses', async
 
   await host.locator('.sk-pill-main').click();
   await host.locator('[aria-label="Speed Keys settings"]').click();
-  await host.locator('.sk-settings input[type=checkbox]').first().uncheck();
+  await host.locator('#sk-show-dock').uncheck();
   await host.locator('.sk-close-settings').click();
 
   await expect(host).toBeHidden();
@@ -164,7 +164,7 @@ test('changing start collapsed keeps the settings panel usable', async ({ page }
   await host.locator('.sk-pill-main').click();
   await host.locator('[aria-label="Speed Keys settings"]').click();
 
-  const startCollapsed = host.locator('.sk-settings input[type=checkbox]').nth(1);
+  const startCollapsed = host.locator('#sk-start-collapsed');
   await expect(startCollapsed).toBeChecked();
 
   await startCollapsed.uncheck();
@@ -176,6 +176,66 @@ test('changing start collapsed keeps the settings panel usable', async ({ page }
 
   await host.locator('.sk-close-settings').click();
   await expect(host.locator('.sk-panel')).toBeHidden();
+});
+
+test('the slider reaches common speeds with the 0.5 key step', async ({ page }) => {
+  const host = page.locator(HOST);
+
+  await host.locator('.sk-pill-main').click();
+  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('.sk-settings select').selectOption('0.5');
+  await expect(host.locator('input[type=range]')).toHaveAttribute('step', '0.05');
+
+  await host.locator('input[type=range]').evaluate((element) => {
+    element.value = '1';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect.poll(() => videoRate(page)).toBe(1);
+  await expect(host.locator('.sk-pill-rate')).toHaveText('1×');
+});
+
+test('a disabled site keeps its saved speed off and can be re-enabled', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('speed-keys:rate', '2');
+    localStorage.setItem(
+      'speed-keys:settings',
+      JSON.stringify({ perSite: { test: false } }),
+    );
+  });
+  await page.reload();
+
+  const host = page.locator(HOST);
+  await expect(host).toBeVisible();
+  await expect(host.locator('.sk-pill-rate')).toHaveText('Off');
+  await expect.poll(() => videoRate(page)).toBe(1);
+
+  await host.locator('.sk-pill-main').click();
+  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await expect(host.locator('#sk-site-enabled')).not.toBeChecked();
+
+  await host.locator('#sk-site-enabled').check();
+  await expect.poll(() => videoRate(page)).toBe(2);
+  await expect(host.locator('.sk-pill-rate')).toHaveText('2×');
+});
+
+test('expanding near the edge keeps the dock on screen', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'speed-keys:settings',
+      JSON.stringify({ position: { x: 1240, y: 120 } }),
+    );
+  });
+  await page.reload();
+
+  const host = page.locator(HOST);
+  await expect(host).toBeVisible();
+  await host.locator('.sk-pill-main').click();
+  await page.waitForTimeout(300);
+
+  const box = await host.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(1280);
 });
 
 test('start collapsed can be turned off', async ({ page }) => {

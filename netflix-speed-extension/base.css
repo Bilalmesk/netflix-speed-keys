@@ -7,6 +7,7 @@
   --sk-text: #f4f4f5;
   --sk-muted: #a1a1aa;
   --sk-accent: #e50914;
+  --sk-on-accent: #ffffff;
   --sk-radius: 12px;
   --sk-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }

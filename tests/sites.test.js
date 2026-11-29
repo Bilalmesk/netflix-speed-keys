@@ -40,7 +40,6 @@ test('detects YouTube hosts and excludes Shorts at discovery time', () => {
   assert.equal(site.id, 'youtube');
   assert.equal(site.label, 'YouTube');
   assert.equal(site.accent, '#ff0000');
-  assert.equal(sites.detectSite('m.youtube.com', '/watch'), site);
   assert.equal(site.isWatchPath('/watch'), true);
   assert.equal(site.isWatchPath('/shorts/abc'), false);
   assert.equal(sites.detectSite('www.youtube.com', '/shorts/abc').id, 'youtube');

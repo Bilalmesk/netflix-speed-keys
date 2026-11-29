@@ -26,10 +26,17 @@ test('parseRate accepts finite positive numbers and rejects junk', () => {
   assert.equal(rate.parseRate(null), null);
 });
 
-test('snapRate rounds to the nearest step anchored at the minimum', () => {
-  assert.equal(rate.snapRate(1.03, 0.1), 1.05);
+test('snapRate rounds to the nearest step while keeping common speeds reachable', () => {
+  assert.equal(rate.snapRate(1.03, 0.1), 1);
   assert.equal(rate.snapRate(1.0, 0.25), 1);
   assert.equal(rate.snapRate(3.14, 0.25), 3.25);
+  assert.equal(rate.snapRate(0.25, 0.5), 0.25);
+
+  for (const step of [0.05, 0.1, 0.25, 0.5]) {
+    for (const target of [1, 1.5, 2]) {
+      assert.equal(rate.snapRate(target, step), target);
+    }
+  }
 });
 
 test('stepRate moves one step and clamps at both ends', () => {

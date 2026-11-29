@@ -179,7 +179,7 @@ body {
 .preset[aria-pressed="true"] {
   border-color: var(--sk-accent);
   background: var(--sk-accent);
-  color: #fff;
+  color: var(--sk-on-accent, #fff);
 }
 
 .controls {
@@ -218,7 +218,7 @@ body {
 .status {
   min-height: 16px;
   margin: 6px 0 0;
-  color: var(--sk-accent);
+  color: #fca5a5;
   font-size: 11px;
   font-weight: 600;
 }

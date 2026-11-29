@@ -14,6 +14,7 @@ const site = Object.freeze({
   id: 'test',
   label: 'Test Site',
   accent: '#7c3aed',
+  onAccent: '#ffffff',
   videoStrategy: 'largest',
   isWatchPath: () => true,
 });

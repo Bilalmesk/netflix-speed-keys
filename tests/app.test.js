@@ -69,9 +69,16 @@ async function setup(overrides = {}) {
   const saved = [];
   const player = {
     rate: null,
+    enabled: true,
+    applied: [],
     scan: () => ({ id: 'video' }),
+    setEnabled(value) {
+      this.enabled = Boolean(value);
+      if (this.enabled && this.rate !== null) this.applied.push(this.rate);
+    },
     setRate(value) {
       this.rate = value;
+      if (this.enabled) this.applied.push(value);
     },
     getRate() {
       return this.rate;
@@ -163,6 +170,20 @@ test('a disabled site ignores keys and hides the dock', async () => {
   assert.equal(event.prevented, false);
   assert.equal(player.rate, null);
   assert.equal(dock.enabled, false);
+});
+
+test('a saved rate is not applied on a disabled site and applies when re-enabled', async () => {
+  const { app, player } = await setup({
+    savedRate: 2,
+    storedSettings: { perSite: { test: false } },
+  });
+
+  assert.equal(player.enabled, false);
+  assert.deepEqual(player.applied, []);
+
+  await app.updateSettings({ perSite: { test: true } });
+  assert.equal(player.enabled, true);
+  assert.deepEqual(player.applied, [2]);
 });
 
 test('an invalid stored settings object falls back to defaults', async () => {
