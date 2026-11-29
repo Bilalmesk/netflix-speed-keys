@@ -1,0 +1,758 @@
+'use strict';
+
+function createDockModule() {
+  function createDock({
+    site,
+    settings,
+    rate,
+    rateModule,
+    stepOptions = [0.05, 0.1, 0.25, 0.5],
+    clampPosition,
+    onChange,
+    onStep,
+    onSettingsChange,
+    onResetSettings,
+    doc = globalThis.document,
+    win = globalThis,
+  }) {
+    const css = createStylesModule().DOCK_CSS;
+    const schedule = win.setTimeout ? win.setTimeout.bind(win) : setTimeout;
+    const cancel = win.clearTimeout ? win.clearTimeout.bind(win) : clearTimeout;
+
+    let currentSettings = settings;
+    let currentRate = rateModule.clampRate(rate);
+    let enabled = true;
+    let active = false;
+    let collapsed = Boolean(settings.startCollapsed);
+    let flashing = false;
+    let flashTimer = 0;
+    let collapseTimer = 0;
+    let positionSaveTimer = 0;
+    let dragState = null;
+
+    function element(tag, attrs = {}, children = []) {
+      const node = doc.createElement(tag);
+
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value === undefined || value === null || value === false) continue;
+
+        if (key === 'text') {
+          node.textContent = String(value);
+          continue;
+        }
+        if (key === 'className') {
+          node.className = value;
+          continue;
+        }
+        if (key === 'dataset') {
+          Object.assign(node.dataset, value);
+          continue;
+        }
+        if (key === 'checked' || key === 'value' || key === 'disabled') {
+          node[key] = value;
+          continue;
+        }
+        if (key.startsWith('on') && typeof value === 'function') {
+          node.addEventListener(key.slice(2).toLowerCase(), value);
+          continue;
+        }
+
+        node.setAttribute(key, value === true ? '' : String(value));
+      }
+
+      for (const child of children) {
+        if (child) node.append(child);
+      }
+
+      return node;
+    }
+
+    function createGrip() {
+      const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 12 18');
+      svg.setAttribute('width', '10');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('aria-hidden', 'true');
+
+      for (const [cx, cy] of [
+        [3, 3],
+        [9, 3],
+        [3, 9],
+        [9, 9],
+        [3, 15],
+        [9, 15],
+      ]) {
+        const circle = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', String(cx));
+        circle.setAttribute('cy', String(cy));
+        circle.setAttribute('r', '1.2');
+        circle.setAttribute('fill', 'currentColor');
+        svg.append(circle);
+      }
+
+      const grip = element(
+        'button',
+        {
+          type: 'button',
+          className: 'sk-grip',
+          'aria-label': 'Move Speed Keys. Use arrow keys to move.',
+        },
+        [svg],
+      );
+
+      grip.addEventListener('pointerdown', (event) => beginDrag(event, grip));
+      grip.addEventListener('pointermove', (event) => moveDrag(event, grip));
+      grip.addEventListener('pointerup', (event) => endDrag(event, grip));
+      grip.addEventListener('pointercancel', (event) => endDrag(event, grip));
+      grip.addEventListener('lostpointercapture', (event) => endDrag(event, grip));
+      grip.addEventListener('keydown', (event) => moveWithKeyboard(event));
+
+      return grip;
+    }
+
+    const root = element('div', {
+      className: 'sk-root',
+      dataset: { collapsed: String(collapsed), visible: 'false', flash: 'false' },
+    });
+    root.style.setProperty('--sk-accent', site.accent || '#e50914');
+    root.style.setProperty('--sk-on-accent', site.onAccent || '#ffffff');
+
+    const pillRate = element('span', {
+      className: 'sk-pill-rate',
+      text: rateModule.formatRate(currentRate),
+    });
+    const chevron = element('span', { className: 'sk-chevron', text: '⌄', 'aria-hidden': 'true' });
+    const pillMain = element(
+      'button',
+      {
+        type: 'button',
+        className: 'sk-pill-main',
+        'aria-expanded': String(!collapsed),
+        'aria-controls': 'sk-panel',
+      },
+      [pillRate, chevron],
+    );
+    const pillGrip = createGrip();
+    const pill = element('div', { className: 'sk-pill' }, [pillGrip, pillMain]);
+
+    const panelRate = element('strong', {
+      className: 'sk-rate',
+      text: rateModule.formatRate(currentRate),
+    });
+    const hint = element('span', { className: 'sk-hint', text: 'subtitles in sync' });
+    const readout = element('div', { className: 'sk-readout' }, [panelRate, hint]);
+
+    const slider = element('input', {
+      type: 'range',
+      className: 'sk-slider',
+      min: String(rateModule.MIN_RATE),
+      max: String(rateModule.MAX_RATE),
+      step: '0.05',
+      value: String(currentRate),
+      'aria-label': 'Playback speed',
+    });
+
+    const presetButtons = new Map();
+    const presets = element('div', { className: 'sk-presets' });
+    for (const preset of rateModule.PRESETS) {
+      const button = element('button', {
+        type: 'button',
+        className: 'sk-preset',
+        'aria-pressed': 'false',
+        text: rateModule.formatRate(preset),
+      });
+      button.addEventListener('click', () => {
+        onChange(preset);
+        updateRate(preset);
+        announceRate(preset);
+      });
+      presetButtons.set(preset, button);
+      presets.append(button);
+    }
+
+    const minus = element('button', {
+      type: 'button',
+      className: 'sk-action',
+      'aria-label': 'Slow down',
+      text: '−',
+    });
+    minus.addEventListener('click', () => onStep(-1));
+
+    const reset = element('button', {
+      type: 'button',
+      className: 'sk-action sk-action--wide',
+      text: 'Reset',
+    });
+    reset.addEventListener('click', () => {
+      onChange(1);
+      updateRate(1);
+      announceRate(1);
+    });
+
+    const plus = element('button', {
+      type: 'button',
+      className: 'sk-action',
+      'aria-label': 'Speed up',
+      text: '+',
+    });
+    plus.addEventListener('click', () => onStep(1));
+
+    const settingsToggle = element('button', {
+      type: 'button',
+      className: 'sk-icon sk-settings-toggle',
+      'aria-label': 'Speed Keys settings',
+      'aria-expanded': 'false',
+      'aria-controls': 'sk-settings',
+      text: '⚙',
+    });
+
+    const actions = element('div', { className: 'sk-actions' }, [
+      minus,
+      reset,
+      plus,
+      settingsToggle,
+    ]);
+
+    const stepSelect = element('select', {
+      className: 'sk-select',
+      'aria-label': 'Key step',
+    });
+    for (const step of stepOptions) {
+      stepSelect.append(
+        element('option', { value: String(step), text: `${step}×` }),
+      );
+    }
+    stepSelect.value = String(currentSettings.step);
+    stepSelect.addEventListener('change', () => {
+      onSettingsChange({ step: Number(stepSelect.value) });
+    });
+
+    const siteEnabledInput = element('input', {
+      type: 'checkbox',
+      id: 'sk-site-enabled',
+      checked: currentSettings.perSite[site.id] !== false,
+    });
+    siteEnabledInput.addEventListener('change', () => {
+      onSettingsChange({ perSite: { [site.id]: siteEnabledInput.checked } });
+    });
+
+    const showDockInput = element('input', {
+      type: 'checkbox',
+      id: 'sk-show-dock',
+      checked: currentSettings.showDock,
+    });
+    showDockInput.addEventListener('change', () => {
+      onSettingsChange({ showDock: showDockInput.checked });
+    });
+
+    const startCollapsedInput = element('input', {
+      type: 'checkbox',
+      id: 'sk-start-collapsed',
+      checked: currentSettings.startCollapsed,
+    });
+    startCollapsedInput.addEventListener('change', () => {
+      onSettingsChange({ startCollapsed: startCollapsedInput.checked });
+    });
+
+    const resetSettings = element('button', {
+      type: 'button',
+      className: 'sk-reset-settings',
+      text: 'Reset settings',
+    });
+    resetSettings.addEventListener('click', () => {
+      setSettingsOpen(false);
+      onResetSettings();
+    });
+
+    const closeSettings = element('button', {
+      type: 'button',
+      className: 'sk-close-settings',
+      text: 'Close',
+    });
+
+    const settingsPanel = element(
+      'div',
+      { className: 'sk-settings', id: 'sk-settings', hidden: true },
+      [
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: `Enable on ${site.label}` }),
+          siteEnabledInput,
+        ]),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Key step' }),
+          stepSelect,
+        ]),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Show speed dock' }),
+          showDockInput,
+        ]),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Start collapsed' }),
+          startCollapsedInput,
+        ]),
+        element('div', { className: 'sk-settings-actions' }, [
+          resetSettings,
+          closeSettings,
+        ]),
+      ],
+    );
+
+    const settingsOpen = () => !settingsPanel.hidden;
+
+    function setSettingsOpen(open) {
+      settingsPanel.hidden = !open;
+      settingsToggle.setAttribute('aria-expanded', String(open));
+      if (!open) restoreFocus();
+      if (!open && currentSettings.startCollapsed) collapse();
+      renderVisibility();
+    }
+
+    settingsToggle.addEventListener('click', () => setSettingsOpen(settingsPanel.hidden));
+    closeSettings.addEventListener('click', () => setSettingsOpen(false));
+
+    const collapseButton = element('button', {
+      type: 'button',
+      className: 'sk-icon sk-collapse',
+      'aria-label': 'Collapse speed controls',
+      text: '⌄',
+    });
+    collapseButton.addEventListener('click', collapse);
+
+    const siteLabel = element('span', { className: 'sk-site', text: site.label });
+    const title = element('div', { className: 'sk-title' }, [
+      element('span', { text: 'Speed Keys' }),
+      siteLabel,
+    ]);
+
+    const panelGrip = createGrip();
+    const header = element('div', { className: 'sk-header' }, [
+      panelGrip,
+      title,
+      collapseButton,
+    ]);
+
+    const footer = element('div', {
+      className: 'sk-footer',
+      text: '+ / − adjust · 0 reset',
+    });
+    const live = element('div', {
+      className: 'sk-live',
+      role: 'status',
+      'aria-live': 'polite',
+      'aria-atomic': 'true',
+    });
+
+    const panel = element(
+      'section',
+      {
+        className: 'sk-panel',
+        id: 'sk-panel',
+        'aria-label': 'Playback speed controls',
+        hidden: collapsed,
+      },
+      [header, readout, slider, presets, actions, settingsPanel, footer, live],
+    );
+
+    root.append(pill, panel);
+
+    const host = doc.createElement('div');
+    host.id = 'speed-keys-dock';
+    host.style.cssText =
+      'all: initial; position: fixed; top: 72px; right: 16px; z-index: 2147483647; display: none;';
+
+    const shadow = host.attachShadow({ mode: 'open' });
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      shadow.adoptedStyleSheets = [sheet];
+    } catch {
+      const style = doc.createElement('style');
+      style.textContent = css;
+      shadow.append(style);
+    }
+    shadow.append(root);
+
+    function clampPositionSafe(position) {
+      if (typeof clampPosition !== 'function') return position;
+      const rect = host.getBoundingClientRect();
+      return clampPosition(
+        position,
+        { width: win.innerWidth, height: win.innerHeight },
+        { width: rect.width || host.offsetWidth, height: rect.height || host.offsetHeight },
+      );
+    }
+
+    function applyPosition(position) {
+      if (dragState) return;
+
+      if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+        const next = clampPositionSafe(position);
+        host.style.right = 'auto';
+        host.style.left = `${next.x}px`;
+        host.style.top = `${next.y}px`;
+        return;
+      }
+
+      host.style.left = 'auto';
+      host.style.right = '16px';
+      host.style.top = '72px';
+    }
+
+    function renderVisibility() {
+      const persistent = active && (currentSettings.showDock || !enabled);
+      const transient = active && (flashing || settingsOpen());
+      const visible = persistent || transient;
+
+      host.style.display = visible ? 'block' : 'none';
+      root.dataset.visible = String(visible);
+
+      if (visible) applyPosition(currentSettings.position);
+    }
+
+    function renderCollapsed() {
+      panel.hidden = collapsed;
+      root.dataset.collapsed = String(collapsed);
+      pillMain.setAttribute('aria-expanded', String(!collapsed));
+
+      const stateLabel = enabled
+        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+        : `Speed Keys is off for ${site.label}`;
+      pillMain.setAttribute(
+        'aria-label',
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
+      );
+    }
+
+    function expand() {
+      collapsed = false;
+      renderCollapsed();
+      cancel(collapseTimer);
+      applyPosition(currentSettings.position);
+    }
+
+    function collapse() {
+      collapsed = true;
+      renderCollapsed();
+      cancel(collapseTimer);
+      restoreFocus();
+      applyPosition(currentSettings.position);
+    }
+
+    function restoreFocus() {
+      const active = shadow.activeElement;
+      if (!active) return;
+
+      if (settingsPanel.contains(active) && settingsPanel.hidden) {
+        settingsToggle.focus();
+        return;
+      }
+
+      if (panel.contains(active) && panel.hidden) {
+        pillMain.focus();
+      }
+    }
+
+    pillMain.addEventListener('click', () => {
+      if (collapsed) expand();
+      else collapse();
+    });
+
+    function announceRate(value = currentRate) {
+      const text = `Playback speed ${Number(value.toFixed(2))} times`;
+      live.textContent = '';
+      schedule(() => {
+        live.textContent = text;
+      }, 0);
+    }
+
+    function renderRate() {
+      const text = enabled ? rateModule.formatRate(currentRate) : 'Off';
+      pillRate.textContent = text;
+      panelRate.textContent = text;
+      slider.setAttribute(
+        'aria-valuetext',
+        enabled ? `${Number(currentRate.toFixed(2))} times speed` : 'Speed Keys is off',
+      );
+
+      const stateLabel = enabled
+        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+        : `Speed Keys is off for ${site.label}`;
+      pillMain.setAttribute(
+        'aria-label',
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
+      );
+    }
+
+    function updateRate(value) {
+      currentRate = rateModule.clampRate(value);
+      slider.value = String(currentRate);
+
+      const progress =
+        ((currentRate - rateModule.MIN_RATE) / (rateModule.MAX_RATE - rateModule.MIN_RATE)) * 100;
+      slider.style.setProperty('--sk-slider-progress', `${progress.toFixed(2)}%`);
+
+      for (const [preset, button] of presetButtons) {
+        button.setAttribute(
+          'aria-pressed',
+          String(Math.abs(preset - currentRate) < 0.001),
+        );
+      }
+
+      renderRate();
+    }
+
+    function renderEnabledState() {
+      root.dataset.enabled = String(enabled);
+
+      const disabled = !enabled;
+      for (const button of presetButtons.values()) button.disabled = disabled;
+      minus.disabled = disabled;
+      reset.disabled = disabled;
+      plus.disabled = disabled;
+      slider.disabled = disabled;
+      siteEnabledInput.checked = enabled;
+
+      hint.textContent = enabled
+        ? 'subtitles in sync'
+        : `Speed Keys is off for ${site.label}.`;
+
+      updateRate(currentRate);
+    }
+
+    function flash(message) {
+      if (!enabled || !active) return;
+
+      flashing = true;
+      if (message) hint.textContent = message;
+      renderVisibility();
+
+      if (currentSettings.startCollapsed) {
+        expand();
+        cancel(collapseTimer);
+        collapseTimer = schedule(function tryCollapse() {
+          if (
+            root.matches(':hover') ||
+            root.matches(':focus-within') ||
+            settingsOpen()
+          ) {
+            collapseTimer = schedule(tryCollapse, 800);
+            return;
+          }
+          collapse();
+        }, 2400);
+      } else {
+        expand();
+      }
+
+      root.dataset.flash = 'true';
+      cancel(flashTimer);
+      flashTimer = schedule(() => {
+        flashing = false;
+        root.dataset.flash = 'false';
+        if (message) hint.textContent = 'subtitles in sync';
+        renderVisibility();
+      }, 2600);
+
+      announceRate();
+    }
+
+    function setEnabled(value) {
+      enabled = Boolean(value);
+      if (!enabled) {
+        flashing = false;
+        cancel(flashTimer);
+        cancel(collapseTimer);
+      }
+      renderEnabledState();
+      renderVisibility();
+    }
+
+    function setActive(value) {
+      active = Boolean(value);
+      if (!active) {
+        flashing = false;
+        cancel(flashTimer);
+        cancel(collapseTimer);
+      }
+      renderVisibility();
+    }
+
+    function setSettings(next) {
+      const previousStartCollapsed = currentSettings.startCollapsed;
+      currentSettings = next;
+
+      stepSelect.value = String(next.step);
+      siteEnabledInput.checked = next.perSite[site.id] !== false;
+      showDockInput.checked = next.showDock;
+      startCollapsedInput.checked = next.startCollapsed;
+
+      if (next.startCollapsed !== previousStartCollapsed && !settingsOpen()) {
+        collapsed = next.startCollapsed;
+        renderCollapsed();
+      }
+
+      renderVisibility();
+    }
+
+    function beginDrag(event, grip) {
+      if (event.button !== 0) return;
+
+      const control = event.target.closest?.('button, input, select, textarea, a');
+      if (control && control !== grip) return;
+
+      const rect = host.getBoundingClientRect();
+      dragState = {
+        offsetX: event.clientX - rect.left,
+        offsetY: event.clientY - rect.top,
+        pointerId: event.pointerId,
+        moved: false,
+        last: null,
+      };
+
+      try {
+        grip.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture is a progressive enhancement.
+      }
+    }
+
+    function moveDrag(event, grip) {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      if (!grip.hasPointerCapture?.(event.pointerId)) return;
+
+      const next = clampPositionSafe({
+        x: event.clientX - dragState.offsetX,
+        y: event.clientY - dragState.offsetY,
+      });
+
+      host.style.right = 'auto';
+      host.style.left = `${next.x}px`;
+      host.style.top = `${next.y}px`;
+      dragState.last = next;
+      dragState.moved = true;
+    }
+
+    function endDrag(event, grip) {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+
+      const state = dragState;
+      dragState = null;
+
+      try {
+        grip.releasePointerCapture?.(event.pointerId);
+      } catch {
+        // Ignore.
+      }
+
+      if (state.moved && state.last) {
+        onSettingsChange({ position: state.last });
+        live.textContent = 'Speed Keys moved';
+      }
+    }
+
+    function queuePositionSave(position) {
+      cancel(positionSaveTimer);
+      positionSaveTimer = schedule(() => onSettingsChange({ position }), 300);
+    }
+
+    function moveWithKeyboard(event) {
+      const distance = 15;
+      let dx = 0;
+      let dy = 0;
+
+      if (event.key === 'ArrowLeft') dx = -distance;
+      else if (event.key === 'ArrowRight') dx = distance;
+      else if (event.key === 'ArrowUp') dy = -distance;
+      else if (event.key === 'ArrowDown') dy = distance;
+      else return;
+
+      event.preventDefault();
+
+      const rect = host.getBoundingClientRect();
+      const next = clampPositionSafe({ x: rect.left + dx, y: rect.top + dy });
+
+      host.style.right = 'auto';
+      host.style.left = `${next.x}px`;
+      host.style.top = `${next.y}px`;
+      queuePositionSave(next);
+      live.textContent = 'Speed Keys moved';
+    }
+
+    slider.addEventListener('input', () => {
+      const next = Number(slider.value);
+      updateRate(next);
+      onChange(next);
+    });
+
+    root.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+
+      if (settingsOpen()) {
+        setSettingsOpen(false);
+        event.stopPropagation();
+        return;
+      }
+
+      collapse();
+    });
+
+    function mountHost() {
+      const fullscreen = doc.fullscreenElement || doc.webkitFullscreenElement;
+      const parent =
+        fullscreen && fullscreen !== host && fullscreen.tagName !== 'VIDEO'
+          ? fullscreen
+          : doc.body || doc.documentElement;
+
+      if (!parent) {
+        doc.addEventListener('DOMContentLoaded', mountHost, { once: true });
+        return;
+      }
+
+      if (host.parentNode !== parent) parent.append(host);
+    }
+
+    function handleResize() {
+      if (host.style.display !== 'none') applyPosition(currentSettings.position);
+    }
+
+    mountHost();
+    doc.addEventListener('fullscreenchange', mountHost, true);
+    doc.addEventListener('webkitfullscreenchange', mountHost, true);
+    win.addEventListener('resize', handleResize);
+
+    updateRate(currentRate);
+    renderCollapsed();
+    renderVisibility();
+
+    return {
+      element: host,
+      update(value) {
+        updateRate(value);
+      },
+      flash,
+      setSettings,
+      setEnabled,
+      setActive,
+      expand,
+      collapse,
+      getRate() {
+        return currentRate;
+      },
+      destroy() {
+        cancel(flashTimer);
+        cancel(collapseTimer);
+        cancel(positionSaveTimer);
+        doc.removeEventListener('fullscreenchange', mountHost, true);
+        doc.removeEventListener('webkitfullscreenchange', mountHost, true);
+        win.removeEventListener('resize', handleResize);
+        host.remove();
+      },
+    };
+  }
+
+  return { createDock };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createDockModule };
+}

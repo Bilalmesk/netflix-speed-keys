@@ -1,0 +1,109 @@
+'use strict';
+
+(async () => {
+  const api = globalThis.SpeedKeysSettings;
+  const STORAGE_KEY = 'speedKeysSettings';
+  const SITE_IDS = ['netflix', 'crunchyroll', 'primevideo', 'youtube'];
+
+  const elements = {
+    step: document.getElementById('step'),
+    showDock: document.getElementById('show-dock'),
+    startCollapsed: document.getElementById('start-collapsed'),
+    reset: document.getElementById('reset'),
+    status: document.getElementById('status'),
+    version: document.getElementById('version'),
+  };
+
+  const siteInputs = Object.fromEntries(
+    SITE_IDS.map((siteId) => [siteId, document.getElementById(`site-${siteId}`)]),
+  );
+
+  let settings = api.normalizeSettings(null);
+  let statusTimer = 0;
+
+  document.getElementById('version').textContent = chrome.runtime.getManifest().version;
+
+  for (const step of api.VALID_STEPS) {
+    const option = document.createElement('option');
+    option.value = String(step);
+    option.textContent = `${step}×`;
+    elements.step.append(option);
+  }
+
+  function setStatus(text) {
+    elements.status.textContent = text;
+    clearTimeout(statusTimer);
+    if (text) {
+      statusTimer = setTimeout(() => {
+        elements.status.textContent = '';
+      }, 2200);
+    }
+  }
+
+  function render() {
+    elements.step.value = String(settings.step);
+    elements.showDock.checked = settings.showDock;
+    elements.startCollapsed.checked = settings.startCollapsed;
+
+    for (const siteId of SITE_IDS) {
+      siteInputs[siteId].checked = settings.perSite[siteId] !== false;
+    }
+  }
+
+  async function save(patch) {
+    settings = api.mergeSettings(settings, patch);
+    render();
+
+    try {
+      await chrome.storage.sync.set({ [STORAGE_KEY]: settings });
+      setStatus('Saved.');
+    } catch {
+      setStatus('Could not save settings.');
+    }
+  }
+
+  elements.step.addEventListener('change', () => {
+    save({ step: Number(elements.step.value) });
+  });
+
+  elements.showDock.addEventListener('change', () => {
+    save({ showDock: elements.showDock.checked });
+  });
+
+  elements.startCollapsed.addEventListener('change', () => {
+    save({ startCollapsed: elements.startCollapsed.checked });
+  });
+
+  for (const siteId of SITE_IDS) {
+    siteInputs[siteId].addEventListener('change', () => {
+      save({ perSite: { [siteId]: siteInputs[siteId].checked } });
+    });
+  }
+
+  elements.reset.addEventListener('click', async () => {
+    settings = api.normalizeSettings(null);
+    render();
+
+    try {
+      await chrome.storage.sync.set({ [STORAGE_KEY]: settings });
+      setStatus('Reset to defaults.');
+    } catch {
+      setStatus('Could not reset settings.');
+    }
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'sync' || !changes[STORAGE_KEY]) return;
+    settings = api.normalizeSettings(changes[STORAGE_KEY].newValue);
+    render();
+  });
+
+  try {
+    const stored = await chrome.storage.sync.get(STORAGE_KEY);
+    settings = api.normalizeSettings(stored[STORAGE_KEY]);
+  } catch {
+    setStatus('Could not load settings.');
+  }
+
+  render();
+})();
