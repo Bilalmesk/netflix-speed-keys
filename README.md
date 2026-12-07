@@ -4,6 +4,8 @@ A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change
 
 [![CI](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml)
 
+**Website:** [bilalmesk.github.io/netflix-speed-keys](https://bilalmesk.github.io/netflix-speed-keys/)
+
 ![Speed Keys dock](docs/screenshots/dock-expanded.png)
 
 ## What it does

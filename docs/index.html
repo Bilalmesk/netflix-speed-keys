@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#070a12" />
+    <title>Speed Keys Studio — playback speed for four streaming players</title>
+    <meta
+      name="description"
+      content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change the pace; the captions keep up. Userscript and Chrome extension."
+    />
+    <meta name="author" content="Speed Keys Studio" />
+    <link rel="canonical" href="https://bilalmesk.github.io/netflix-speed-keys/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Speed Keys Studio" />
+    <meta property="og:title" content="Speed Keys Studio — watch at your speed" />
+    <meta
+      property="og:description"
+      content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay on the video clock."
+    />
+    <meta property="og:url" content="https://bilalmesk.github.io/netflix-speed-keys/" />
+    <meta
+      property="og:image"
+      content="https://bilalmesk.github.io/netflix-speed-keys/screenshots/dock-expanded.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="800" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Speed Keys Studio — watch at your speed" />
+    <meta
+      name="twitter:description"
+      content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay on the video clock."
+    />
+    <meta
+      name="twitter:image"
+      content="https://bilalmesk.github.io/netflix-speed-keys/screenshots/dock-expanded.png"
+    />
+
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon.png" type="image/png" sizes="128x128" />
+    <link rel="apple-touch-icon" href="favicon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/" aria-label="Speed Keys Studio home">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <path d="M4 8h9M4 14h13M4 20h8" />
+            <path d="M21 8l5 6-5 6" />
+          </svg>
+          <span class="brand-name">Speed Keys<span class="brand-studio">Studio</span></span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#dock">The dock</a>
+          <a href="#sites">Sites</a>
+          <a href="#install">Install</a>
+          <a href="#questions">Questions</a>
+        </nav>
+
+        <div class="header-actions">
+          <a
+            class="github-link"
+            href="https://github.com/Bilalmesk/netflix-speed-keys"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Speed Keys Studio on GitHub"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2.6a9.4 9.4 0 0 0-3 18.3c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7 1 .7 2v2.9c0 .3.2.6.7.5a9.4 9.4 0 0 0-3-18.3Z"
+              />
+            </svg>
+          </a>
+          <a class="button button--small" href="#install">Get the script</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="shell hero-grid">
+          <div class="hero-copy">
+            <p class="version-line">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>v2.0</span>
+              <span class="slash" aria-hidden="true">/</span>
+              <span>four players</span>
+              <span class="slash" aria-hidden="true">/</span>
+              <span>one dock</span>
+            </p>
+
+            <h1 id="hero-title">Watch at your speed. <br />Read at the same time.</h1>
+
+            <p class="lede">
+              A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube.
+              Change the pace; the captions keep up.
+            </p>
+
+            <div class="hero-actions">
+              <a
+                class="button"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.0.0/netflix-speed.user.js"
+                download
+              >
+                Get the userscript
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
+                </svg>
+              </a>
+              <a class="text-link" href="#dock">
+                Try the dock
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 10h12m0 0-5-5m5 5-5 5" />
+                </svg>
+              </a>
+            </div>
+
+            <dl class="hero-facts">
+              <div>
+                <dt>range</dt>
+                <dd>0.25×–4×</dd>
+              </div>
+              <div>
+                <dt>sync</dt>
+                <dd>video clock</dd>
+              </div>
+              <div>
+                <dt>trackers</dt>
+                <dd>none</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="hero-demo">
+            <div
+              class="demo-frame"
+              id="demo"
+              role="group"
+              aria-label="Interactive Speed Keys dock demo"
+              aria-describedby="demo-hint"
+              tabindex="0"
+            >
+              <div class="demo-chrome">
+                <span class="demo-label"><span class="live-dot" aria-hidden="true"></span> demo player</span>
+                <span class="demo-site">YouTube</span>
+              </div>
+
+              <div class="demo-screen">
+                <div class="demo-still" aria-hidden="true">
+                  <span class="frame-mark">014</span>
+                  <span class="frame-format">16:9</span>
+                  <span class="frame-arc"></span>
+                  <span class="frame-slash"></span>
+                </div>
+                <div class="demo-caption" aria-hidden="true">
+                  <span class="caption-index">CC</span>
+                  <span class="caption-line">The captions stay on the clock.</span>
+                </div>
+                <div class="demo-timeline">
+                  <span class="timecode">01:14</span>
+                  <div class="rail" aria-hidden="true">
+                    <span class="rail-fill"></span>
+                    <span class="rail-playhead"></span>
+                  </div>
+                  <span class="timecode">01:32</span>
+                </div>
+              </div>
+
+              <div class="demo-dock" aria-label="Demo playback speed controls">
+                <div class="dock-head">
+                  <span class="dock-title">Speed Keys <span class="dock-site">YouTube</span></span>
+                  <span class="dock-state">open</span>
+                </div>
+
+                <div class="dock-readout">
+                  <output id="demo-rate" class="dock-rate">1.5×</output>
+                  <span class="dock-sync">subtitles in sync</span>
+                </div>
+
+                <input
+                  id="demo-slider"
+                  class="dock-slider"
+                  type="range"
+                  min="0.25"
+                  max="4"
+                  step="0.05"
+                  value="1.5"
+                  aria-label="Demo playback speed"
+                />
+
+                <div class="dock-presets" role="group" aria-label="Speed presets">
+                  <button type="button" data-rate="0.5">0.5×</button>
+                  <button type="button" data-rate="0.75">0.75×</button>
+                  <button type="button" data-rate="1">1×</button>
+                  <button type="button" data-rate="1.25">1.25×</button>
+                  <button type="button" data-rate="1.5" aria-pressed="true">1.5×</button>
+                  <button type="button" data-rate="1.75">1.75×</button>
+                  <button type="button" data-rate="2">2×</button>
+                </div>
+
+                <div class="dock-actions">
+                  <button type="button" data-step="-1" aria-label="Slow down">−</button>
+                  <button type="button" data-reset>Reset</button>
+                  <button type="button" data-step="1" aria-label="Speed up">+</button>
+                </div>
+
+                <p class="dock-hint" id="demo-hint">
+                  <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> while this demo has focus
+                </p>
+              </div>
+            </div>
+
+            <p class="demo-note">
+              A live mock of the dock. The real one runs inside your player.
+            </p>
+            <p id="demo-status" class="visually-hidden" aria-live="polite"></p>
+            <noscript>
+              <p class="demo-note">The demo needs JavaScript. The install links below still work.</p>
+            </noscript>
+          </div>
+        </div>
+      </section>
+
+      <div class="speed-strip" aria-hidden="true">
+        <div class="shell speed-strip-inner">
+          <span>0.25×</span>
+          <span class="strip-rule"></span>
+          <span>1×</span>
+          <span class="strip-rule"></span>
+          <span>2×</span>
+          <span class="strip-rule"></span>
+          <span>4×</span>
+        </div>
+      </div>
+
+      <section id="dock" class="section section--dock" aria-labelledby="dock-title">
+        <div class="shell">
+          <div class="section-head">
+            <p class="section-label"><span aria-hidden="true"></span> the dock</p>
+            <h2 id="dock-title">A control surface,<br />not a settings menu.</h2>
+            <p class="section-lede">
+              The pill stays out of the way. Open it for presets, a slider, and fine steps.
+              Drag it where you want it; it remembers.
+            </p>
+          </div>
+
+          <div class="dock-states">
+            <figure class="state">
+              <div class="state-visual" aria-hidden="true">
+                <div class="mini-pill">
+                  <span class="mini-grip"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                  <span class="mini-dot mini-dot--youtube"></span>
+                  <span class="mini-rate">1.5×</span>
+                  <span class="mini-chevron">⌄</span>
+                </div>
+              </div>
+              <figcaption>
+                <span class="state-name">collapsed</span>
+                <span class="state-copy">The current speed stays visible, even when the controls are closed.</span>
+              </figcaption>
+            </figure>
+
+            <figure class="state">
+              <div class="state-visual state-visual--open" aria-hidden="true">
+                <div class="mini-panel">
+                  <div class="mini-panel-head"><span>Speed Keys</span><span class="mini-site">YouTube</span></div>
+                  <div class="mini-panel-rate">1.5×</div>
+                  <div class="mini-slider"><span></span></div>
+                  <div class="mini-presets"><i></i><i></i><i class="is-active"></i><i></i></div>
+                  <div class="mini-actions"><i>−</i><i>Reset</i><i>+</i></div>
+                </div>
+              </div>
+              <figcaption>
+                <span class="state-name">open</span>
+                <span class="state-copy">Presets, a native slider, a reset, and a settings gear in one panel.</span>
+              </figcaption>
+            </figure>
+
+            <figure class="state">
+              <div class="state-visual" aria-hidden="true">
+                <div class="mini-pill mini-pill--off">
+                  <span class="mini-grip"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                  <span class="mini-dot"></span>
+                  <span class="mini-rate">Off</span>
+                  <span class="mini-chevron">⌄</span>
+                </div>
+              </div>
+              <figcaption>
+                <span class="state-name">off</span>
+                <span class="state-copy">Turn a site off without losing the speed you saved for it.</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="sites" class="section section--sites" aria-labelledby="sites-title">
+        <div class="shell">
+          <div class="section-head section-head--split">
+            <div>
+              <p class="section-label"><span aria-hidden="true"></span> the sites</p>
+              <h2 id="sites-title">Four players.<br />One set of keys.</h2>
+            </div>
+            <p class="section-lede">
+              The dock adapts to each player's DOM. The shortcuts don't. One script,
+              four watch pages.
+            </p>
+          </div>
+
+          <div class="site-strip">
+            <article class="site-cell site-cell--netflix">
+              <div class="site-film" aria-hidden="true"></div>
+              <div class="site-head">
+                <span class="site-dot" aria-hidden="true"></span>
+                <h3>Netflix</h3>
+              </div>
+              <p>Watch pages. Hidden preview videos are ignored.</p>
+              <span class="site-note">/watch/…</span>
+            </article>
+
+            <article class="site-cell site-cell--crunchyroll">
+              <div class="site-film" aria-hidden="true"></div>
+              <div class="site-head">
+                <span class="site-dot" aria-hidden="true"></span>
+                <h3>Crunchyroll</h3>
+              </div>
+              <p>The player badge may say 1×; the video rate is what matters.</p>
+              <span class="site-note">/watch/…</span>
+            </article>
+
+            <article class="site-cell site-cell--prime">
+              <div class="site-film" aria-hidden="true"></div>
+              <div class="site-head">
+                <span class="site-dot" aria-hidden="true"></span>
+                <h3>Prime Video</h3>
+              </div>
+              <p>Active only while the full player is open, not on title pages.</p>
+              <span class="site-note">/detail/…</span>
+            </article>
+
+            <article class="site-cell site-cell--youtube">
+              <div class="site-film" aria-hidden="true"></div>
+              <div class="site-head">
+                <span class="site-dot" aria-hidden="true"></span>
+                <h3>YouTube</h3>
+              </div>
+              <p>Watch pages, including SPA navigation from search or home.</p>
+              <span class="site-note">/watch</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="details" class="section section--details" aria-labelledby="details-title">
+        <div class="shell details-grid">
+          <div class="details-intro">
+            <p class="section-label"><span aria-hidden="true"></span> the details</p>
+            <h2 id="details-title">Small decisions,<br />made carefully.</h2>
+            <p class="section-lede">
+              The parts you notice when a tool is used every day.
+            </p>
+          </div>
+
+          <div class="detail-list">
+            <article class="detail">
+              <div class="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                  <rect x="4" y="9" width="9" height="14" rx="2" />
+                  <rect x="15" y="9" width="9" height="14" rx="2" />
+                  <rect x="26" y="12" width="3" height="8" rx="1.5" />
+                </svg>
+              </div>
+              <div>
+                <h3>Keyboard first</h3>
+                <p>
+                  <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> work without opening the dock.
+                  Numpad and the physical <kbd>=</kbd> key too.
+                </p>
+              </div>
+            </article>
+
+            <article class="detail">
+              <div class="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                  <path d="M5 8h22M5 16h22M5 24h22" />
+                  <rect x="9" y="12" width="11" height="8" rx="1.5" />
+                </svg>
+              </div>
+              <div>
+                <h3>Captions on the clock</h3>
+                <p>
+                  The player draws captions from the video's own timestamp. Change the
+                  rate and they move with it; the script never edits subtitle tracks.
+                </p>
+              </div>
+            </article>
+
+            <article class="detail">
+              <div class="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                  <path d="M6 10h20M6 16h20M6 22h20" />
+                  <circle cx="11" cy="10" r="2.5" />
+                  <circle cx="21" cy="16" r="2.5" />
+                  <circle cx="15" cy="22" r="2.5" />
+                </svg>
+              </div>
+              <div>
+                <h3>Settings that stick</h3>
+                <p>
+                  Key step, dock visibility, start collapsed, and per-site on/off. The
+                  extension syncs them with Chrome; the userscript keeps them local.
+                </p>
+              </div>
+            </article>
+
+            <article class="detail">
+              <div class="detail-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32">
+                  <path d="M16 4 6 8v7c0 7 4.5 11 10 13 5.5-2 10-6 10-13V8Z" />
+                  <path d="m11.5 16 3 3 6-6" />
+                </svg>
+              </div>
+              <div>
+                <h3>Private by default</h3>
+                <p>
+                  No analytics, no accounts, no remote calls. Speed and settings stay in
+                  local or synced browser storage.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="install" class="section section--install" aria-labelledby="install-title">
+        <div class="shell">
+          <div class="section-head">
+            <p class="section-label"><span aria-hidden="true"></span> install</p>
+            <h2 id="install-title">Pick your lane.</h2>
+            <p class="section-lede">
+              The userscript is the fastest start. The extension adds a popup, an options
+              page, and synced settings.
+            </p>
+          </div>
+
+          <div class="install-grid">
+            <article class="install-panel install-panel--primary">
+              <div class="install-head">
+                <span class="install-tag">recommended</span>
+                <h3>Userscript</h3>
+                <p>One file, Tampermonkey, and you're watching.</p>
+              </div>
+              <ol class="install-steps">
+                <li><span>Install Tampermonkey.</span></li>
+                <li><span>Import <code>netflix-speed.user.js</code>.</span></li>
+                <li><span>Open a video and press <kbd>+</kbd>.</span></li>
+              </ol>
+              <a
+                class="button button--wide"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.0.0/netflix-speed.user.js"
+                download
+              >
+                Download userscript
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
+                </svg>
+              </a>
+              <p class="install-note">
+                The script keeps its original name, so an existing install updates in place.
+              </p>
+            </article>
+
+            <article class="install-panel">
+              <div class="install-head">
+                <span class="install-tag install-tag--quiet">power option</span>
+                <h3>Extension</h3>
+                <p>Popup, options page, and settings that sync.</p>
+              </div>
+              <ol class="install-steps">
+                <li><span>Download and unzip the extension.</span></li>
+                <li><span>Open <code>chrome://extensions</code> and enable Developer mode.</span></li>
+                <li><span>Load unpacked, then reload the video tab.</span></li>
+              </ol>
+              <a
+                class="button button--outline button--wide"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.0.0/speed-keys-studio-2.0.0.zip"
+                download
+              >
+                Download extension
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
+                </svg>
+              </a>
+              <p class="install-note">
+                Chrome, Edge, Brave, or another Chromium browser.
+              </p>
+            </article>
+          </div>
+
+          <p class="install-footnote">
+            Install one, not both. Both control the same video element.
+            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v2.0.0" target="_blank" rel="noreferrer">View the release notes</a>.
+          </p>
+        </div>
+      </section>
+
+      <section id="questions" class="section section--questions" aria-labelledby="questions-title">
+        <div class="shell questions-grid">
+          <div>
+            <p class="section-label"><span aria-hidden="true"></span> questions</p>
+            <h2 id="questions-title">The things people ask.</h2>
+            <p class="section-lede">
+              Short answers. The long version is in the
+              <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">repository</a>.
+            </p>
+          </div>
+
+          <div class="faq">
+            <details>
+              <summary>Will subtitles stay in sync?</summary>
+              <p>
+                Yes. The player draws captions from the video's current time. Changing
+                <code>playbackRate</code> moves the video and its captions together. The
+                script never edits subtitle tracks or styling.
+              </p>
+            </details>
+            <details>
+              <summary>Why does the site's speed menu still say 1×?</summary>
+              <p>
+                The script changes the video element directly. Some players keep their own
+                label at 1×; the dock shows the real rate. Trust the dock.
+              </p>
+            </details>
+            <details>
+              <summary>Does it work on Prime Video?</summary>
+              <p>
+                Only while the full player is open. Browse pages and the muted hero trailer
+                are deliberately ignored so the dock doesn't attach to the wrong video.
+              </p>
+            </details>
+            <details>
+              <summary>How do I turn it off for one site?</summary>
+              <p>
+                Open the dock's gear, the extension popup, or the options page and switch the
+                site off. The dock shows <strong>Off</strong> and stops applying the saved
+                speed; the saved value is still there when you turn it back on.
+              </p>
+            </details>
+            <details>
+              <summary>Does it collect anything?</summary>
+              <p>
+                No analytics, accounts, or remote configuration. Speed lives in
+                <code>localStorage</code>; extension settings use <code>chrome.storage.sync</code>.
+                Read the <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">privacy note</a>.
+              </p>
+            </details>
+            <details>
+              <summary>Which browsers and sites?</summary>
+              <p>
+                Chromium browsers for the extension. The userscript works anywhere
+                Tampermonkey runs. Supported sites: Netflix, Crunchyroll, Prime Video, and
+                YouTube watch pages.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/" aria-label="Speed Keys Studio home">
+            <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M4 8h9M4 14h13M4 20h8" />
+              <path d="M21 8l5 6-5 6" />
+            </svg>
+            <span class="brand-name">Speed Keys<span class="brand-studio">Studio</span></span>
+          </a>
+          <p>A speed dock for people who watch closely.</p>
+        </div>
+
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v2.0.0" target="_blank" rel="noreferrer">Release</a>
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a>
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
+        </nav>
+
+        <p class="footer-meta">v2.0.0 <span aria-hidden="true">/</span> no trackers</p>
+      </div>
+    </footer>
+
+    <script src="site.js" defer></script>
+  </body>
+</html>
