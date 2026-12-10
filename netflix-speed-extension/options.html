@@ -75,6 +75,87 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="binge-title">
+        <h2 id="binge-title">Binge automation</h2>
+        <p class="field-hint">
+          Click the site's own skip buttons for you. Only on video watch pages.
+        </p>
+
+        <label class="check">
+          <input id="binge-skip-intro" type="checkbox" />
+          <span>
+            <strong>Skip intro</strong>
+            <small>Click "Skip Intro" when the site shows it.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="binge-skip-recap" type="checkbox" />
+          <span>
+            <strong>Skip recap</strong>
+            <small>Click "Skip Recap" where the site offers it.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="binge-skip-credits" type="checkbox" />
+          <span>
+            <strong>Skip credits</strong>
+            <small>Click "Skip Credits" at the end of an episode.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="binge-next" type="checkbox" />
+          <span>
+            <strong>Auto next episode</strong>
+            <small>Click "Next Episode" as soon as it appears.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="binge-still" type="checkbox" />
+          <span>
+            <strong>Dismiss "still watching"</strong>
+            <small>Confirm the idle prompt so the binge keeps going.</small>
+          </span>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="player-title">
+        <h2 id="player-title">Player interactions</h2>
+
+        <label class="check">
+          <input id="wheel-volume" type="checkbox" />
+          <span>
+            <strong>Mouse wheel volume</strong>
+            <small>Scroll over the player to adjust the volume.</small>
+          </span>
+        </label>
+
+        <label class="check">
+          <input id="dblclick-fullscreen" type="checkbox" />
+          <span>
+            <strong>Double-click fullscreen</strong>
+            <small>Double-click the player to toggle fullscreen.</small>
+          </span>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="household-title">
+        <h2 id="household-title">Netflix household check</h2>
+        <label class="check">
+          <input id="household-bypass" type="checkbox" />
+          <span>
+            <strong>Skip the "household" interstitial</strong>
+            <small>
+              Off by default. Client-side patch of Netflix GraphQL responses only — nothing is
+              sent anywhere. Unofficial workaround; use at your own risk.
+            </small>
+          </span>
+        </label>
+      </section>
+
       <section class="card" aria-labelledby="about-title">
         <h2 id="about-title">About</h2>
         <p>

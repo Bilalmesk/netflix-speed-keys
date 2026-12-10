@@ -12,6 +12,14 @@
     reset: document.getElementById('reset'),
     status: document.getElementById('status'),
     version: document.getElementById('version'),
+    bingeSkipIntro: document.getElementById('binge-skip-intro'),
+    bingeSkipRecap: document.getElementById('binge-skip-recap'),
+    bingeSkipCredits: document.getElementById('binge-skip-credits'),
+    bingeNext: document.getElementById('binge-next'),
+    bingeStill: document.getElementById('binge-still'),
+    wheelVolume: document.getElementById('wheel-volume'),
+    dblclickFullscreen: document.getElementById('dblclick-fullscreen'),
+    householdBypass: document.getElementById('household-bypass'),
   };
 
   const siteInputs = Object.fromEntries(
@@ -45,6 +53,15 @@
     elements.showDock.checked = settings.showDock;
     elements.startCollapsed.checked = settings.startCollapsed;
 
+    elements.bingeSkipIntro.checked = settings.binge?.skipIntro === true;
+    elements.bingeSkipRecap.checked = settings.binge?.skipRecap === true;
+    elements.bingeSkipCredits.checked = settings.binge?.skipCredits === true;
+    elements.bingeNext.checked = settings.binge?.nextEpisode === true;
+    elements.bingeStill.checked = settings.binge?.dismissStillWatching === true;
+    elements.wheelVolume.checked = settings.interactions?.wheelVolume === true;
+    elements.dblclickFullscreen.checked = settings.interactions?.doubleClickFullscreen === true;
+    elements.householdBypass.checked = settings.householdBypass === true;
+
     for (const siteId of SITE_IDS) {
       siteInputs[siteId].checked = settings.perSite[siteId] !== false;
     }
@@ -72,6 +89,31 @@
 
   elements.startCollapsed.addEventListener('change', () => {
     save({ startCollapsed: elements.startCollapsed.checked });
+  });
+
+  const bingeToggles = [
+    ['bingeSkipIntro', 'skipIntro'],
+    ['bingeSkipRecap', 'skipRecap'],
+    ['bingeSkipCredits', 'skipCredits'],
+    ['bingeNext', 'nextEpisode'],
+    ['bingeStill', 'dismissStillWatching'],
+  ];
+  for (const [key, setting] of bingeToggles) {
+    elements[key].addEventListener('change', () => {
+      save({ binge: { [setting]: elements[key].checked } });
+    });
+  }
+
+  elements.wheelVolume.addEventListener('change', () => {
+    save({ interactions: { wheelVolume: elements.wheelVolume.checked } });
+  });
+
+  elements.dblclickFullscreen.addEventListener('change', () => {
+    save({ interactions: { doubleClickFullscreen: elements.dblclickFullscreen.checked } });
+  });
+
+  elements.householdBypass.addEventListener('change', () => {
+    save({ householdBypass: elements.householdBypass.checked });
   });
 
   for (const siteId of SITE_IDS) {

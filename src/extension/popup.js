@@ -18,6 +18,7 @@
     plus: document.getElementById('plus'),
     siteEnabled: document.getElementById('site-enabled'),
     siteEnabledLabel: document.getElementById('site-enabled-label'),
+    skipIntro: document.getElementById('skip-intro'),
     hint: document.getElementById('hint'),
     status: document.getElementById('status'),
     version: document.getElementById('version'),
@@ -135,6 +136,24 @@
   });
 
   elements.reset.addEventListener('click', () => applyRate(1));
+
+  elements.skipIntro?.addEventListener('click', async () => {
+    if (!state) return;
+
+    elements.skipIntro.disabled = true;
+    try {
+      const response = await send({ type: 'speedkeys:skip' });
+      if (response?.ok && response.skipped) {
+        setStatus('Intro skipped');
+      } else {
+        setStatus('Nothing to skip');
+      }
+    } catch {
+      setStatus('Reload the video tab to reconnect.');
+    } finally {
+      elements.skipIntro.disabled = false;
+    }
+  });
 
   elements.siteEnabled.addEventListener('change', async () => {
     if (!state) return;

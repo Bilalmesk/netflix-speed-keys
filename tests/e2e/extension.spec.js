@@ -191,3 +191,70 @@ test('content script, popup messaging, and site toggle work on a supported page'
   await popup.close();
   await page.close();
 });
+
+test('popup skip button reports nothing to skip on the harness page', async () => {
+  const page = await context.newPage();
+  await page.goto(`https://www.youtube.com:${SITE_PORT}/watch`);
+  const dock = page.locator('#speed-keys-dock');
+  await expect(dock).toBeVisible();
+
+  const cdp = await context.newCDPSession(page);
+  const popupPromise = context.waitForEvent('page', { timeout: 5_000 });
+  await cdp.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+    background: true,
+  });
+
+  const popup = await popupPromise;
+  await page.bringToFront();
+  await popup.reload();
+
+  await expect(popup.locator('#supported')).toBeVisible();
+  await expect(popup.locator('#skip-intro')).toBeVisible();
+
+  await popup.locator('#skip-intro').click();
+  await expect(popup.locator('#status')).toHaveText('Nothing to skip');
+
+  await popup.close();
+  await page.close();
+});
+
+test('options page exposes binge, player, and household cards that persist', async () => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+
+  await expect(page.locator('#binge-skip-intro')).toBeChecked();
+  await expect(page.locator('#binge-skip-recap')).toBeChecked();
+  await expect(page.locator('#binge-skip-credits')).not.toBeChecked();
+  await expect(page.locator('#binge-next')).not.toBeChecked();
+  await expect(page.locator('#binge-still')).toBeChecked();
+  await expect(page.locator('#wheel-volume')).toBeChecked();
+  await expect(page.locator('#dblclick-fullscreen')).toBeChecked();
+  await expect(page.locator('#household-bypass')).not.toBeChecked();
+  await expect(page.locator('.card', { hasText: 'household check' })).toContainText(
+    'Unofficial',
+  );
+
+  await page.locator('#binge-skip-intro').uncheck();
+  await page.locator('#household-bypass').check();
+
+  await expect
+    .poll(async () => {
+      const stored = await page.evaluate(() => chrome.storage.sync.get('speedKeysSettings'));
+      return stored.speedKeysSettings?.binge?.skipIntro;
+    })
+    .toBe(false);
+
+  await expect
+    .poll(async () => {
+      const stored = await page.evaluate(() => chrome.storage.sync.get('speedKeysSettings'));
+      return stored.speedKeysSettings?.householdBypass;
+    })
+    .toBe(true);
+
+  await page.locator('#reset').click();
+  await expect(page.locator('#binge-skip-intro')).toBeChecked();
+  await expect(page.locator('#household-bypass')).not.toBeChecked();
+
+  await page.close();
+});
