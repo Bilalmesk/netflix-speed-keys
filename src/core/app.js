@@ -1,6 +1,16 @@
 'use strict';
 
 function createAppModule() {
+  const SEEK_SECONDS = 10;
+
+  const KIND_MESSAGES = {
+    intro: 'Intro skipped',
+    recap: 'Recap skipped',
+    credits: 'Credits skipped',
+    next: 'Next episode',
+    stillWatching: 'Still watching dismissed',
+  };
+
   function createApp({
     site,
     settingsStore,
@@ -14,6 +24,8 @@ function createAppModule() {
     doc = globalThis.document,
     win = globalThis,
     now = () => Date.now(),
+    binge = null,
+    createInteractions = null,
   }) {
     let dock = null;
     let started = false;
@@ -22,6 +34,7 @@ function createAppModule() {
     let unsubscribeSettings = null;
     let lastPath = doc?.location?.pathname || '';
     let scanQueued = false;
+    let interactions = null;
 
     const state = {
       settings: settings.normalizeSettings(null),
@@ -39,6 +52,14 @@ function createAppModule() {
 
     function syncDock() {
       player.setEnabled?.(isEnabled());
+
+      const flag = doc?.documentElement?.dataset;
+      if (flag) {
+        flag.speedKeysHousehold =
+          site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true
+            ? 'on'
+            : 'off';
+      }
 
       if (!dock) return;
       dock.setSettings(state.settings);
@@ -76,6 +97,28 @@ function createAppModule() {
       const action = keyboard.mapKeyEvent(event);
       if (!action) return;
 
+      if (action === 'skip') {
+        if (!player.scan()) return;
+        const result = manualSkip();
+        if (result) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      if (action === 'seekBack' || action === 'seekFwd') {
+        if (site?.id === 'youtube') return;
+        if (!player.scan()) return;
+
+        const direction = action === 'seekFwd' ? 1 : -1;
+        if (!seekBy(direction * SEEK_SECONDS)) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
       if (!player.scan()) return;
 
       event.preventDefault();
@@ -87,6 +130,54 @@ function createAppModule() {
       }
 
       changeRate(action === 'plus' ? 1 : -1);
+    }
+
+    function manualSkip() {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!player.scan()) return null;
+
+      const result = binge.scan({ manual: true });
+      if (!result) return null;
+
+      const message = KIND_MESSAGES[result.kind] ?? result.label;
+      dock?.notify?.(message);
+      dock?.announce?.(message);
+      return result;
+    }
+
+    function seekBy(seconds) {
+      if (!started || !isEnabled()) return false;
+      if (!Number.isFinite(seconds) || seconds === 0) return false;
+
+      const video = player.scan();
+      if (!video) return false;
+
+      const current = typeof video.currentTime === 'number' ? video.currentTime : 0;
+      let next = current + seconds;
+
+      if (Number.isFinite(video.duration)) {
+        next = Math.min(video.duration, next);
+      }
+      next = Math.max(0, next);
+
+      try {
+        video.currentTime = next;
+      } catch {
+        return false;
+      }
+
+      return true;
+    }
+
+    function autoSkip() {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!player.scan()) return null;
+
+      const result = binge.scan({ manual: false });
+      if (!result) return null;
+
+      dock?.notify?.(KIND_MESSAGES[result.kind] ?? result.label);
+      return result;
     }
 
     function scan() {
@@ -115,10 +206,12 @@ function createAppModule() {
       if (path !== lastPath) {
         lastPath = path;
         scan();
+        autoSkip();
         return;
       }
 
       scan();
+      autoSkip();
     }
 
     function applyExternalSettings(value) {
@@ -179,6 +272,25 @@ function createAppModule() {
 
       if (state.rate !== null) player.setRate(state.rate);
 
+      if (createInteractions) {
+        try {
+          interactions = createInteractions({
+            doc,
+            win,
+            site,
+            getVideo: () => player.scan(),
+            isEnabled,
+            getSettings: () => state.settings,
+            onVolumeChange: (value) => {
+              dock?.notify?.(`Volume ${Math.round(value * 100)}%`);
+            },
+          });
+          interactions.attach();
+        } catch {
+          interactions = null;
+        }
+      }
+
       win.addEventListener('keydown', handleKeyDown, true);
       intervalId = win.setInterval(tick, 1000);
 
@@ -225,6 +337,13 @@ function createAppModule() {
       observer?.disconnect();
       unsubscribeSettings?.();
 
+      try {
+        interactions?.detach();
+      } catch {
+        // Detach is best-effort.
+      }
+      interactions = null;
+
       if (dock) {
         dock.destroy?.();
         dock = null;
@@ -251,6 +370,10 @@ function createAppModule() {
       updateSettings,
       scan,
       handleKeyDown,
+      manualSkip,
+      seekBy,
+      autoSkip,
+      tickForTest: tick,
     };
   }
 

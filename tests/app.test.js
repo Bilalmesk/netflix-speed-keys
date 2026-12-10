@@ -31,7 +31,7 @@ function createWindow() {
 function createDocument() {
   return {
     location: { pathname: '/watch/1' },
-    documentElement: {},
+    documentElement: { dataset: {} },
     hidden: false,
     addEventListener() {},
     querySelector: () => null,
@@ -190,4 +190,180 @@ test('an invalid stored settings object falls back to defaults', async () => {
   const { app } = await setup({ storedSettings: { step: 99, showDock: 'yes' } });
   assert.equal(app.getState().settings.step, 0.25);
   assert.equal(app.getState().settings.showDock, true);
+});
+
+// --- v2.1 binge wiring ---
+
+function fakeBinge(results) {
+  const scans = [];
+  return {
+    scans,
+    scan({ manual = false } = {}) {
+      scans.push({ manual });
+      const next = results.shift();
+      return next ?? null;
+    },
+  };
+}
+
+function createInteractionsSpy() {
+  const calls = [];
+  return {
+    calls,
+    createInteractions(options) {
+      calls.push(options);
+      return {
+        attach: () => calls.push('attach'),
+        detach: () => calls.push('detach'),
+      };
+    },
+  };
+}
+
+async function setupBinge(overrides = {}) {
+  const dock = createDock();
+  dock.notifies = [];
+  dock.announcements = [];
+  dock.notify = (message) => dock.notifies.push(message);
+  dock.announce = (message) => dock.announcements.push(message);
+
+  const player = {
+    rate: null,
+    enabled: true,
+    video: overrides.video === undefined ? { currentTime: 0 } : overrides.video,
+    scan: () => player.video,
+    setEnabled() {},
+    setRate() {},
+    getRate() {
+      return this.rate;
+    },
+  };
+
+  const win = createWindow();
+  const doc = createDocument();
+
+  const binge = fakeBinge(overrides.scanResults ?? []);
+  const interactionsFactory = createInteractionsSpy();
+
+  const app = apps.createApp({
+    site: overrides.site ?? { id: 'netflix', label: 'Netflix', accent: '#e50914', videoStrategy: 'largest' },
+    settingsStore: stores.createMemoryStore(overrides.storedSettings ?? null),
+    player,
+    rate,
+    settings,
+    keyboard,
+    createDock: () => dock,
+    loadRate: () => null,
+    saveRate: () => {},
+    doc,
+    win,
+    binge: overrides.noBinge ? null : binge,
+    createInteractions: overrides.noInteractions ? null : interactionsFactory.createInteractions,
+  });
+
+  await app.start();
+  return { app, dock, player, win, doc, binge, interactionsFactory };
+}
+
+test('pressing S performs a manual skip with visual and audible feedback', async () => {
+  const { win, dock, binge } = await setupBinge({ scanResults: [{ kind: 'intro', label: 'Skip Intro' }] });
+
+  const event = keydown(win, { key: 's', code: 'KeyS' });
+  assert.equal(event.prevented, true);
+  assert.deepEqual(binge.scans, [{ manual: true }]);
+  assert.deepEqual(dock.notifies, ['Intro skipped']);
+  assert.deepEqual(dock.announcements, ['Intro skipped']);
+});
+
+test('pressing S does nothing when there is nothing to skip', async () => {
+  const { win, dock, binge } = await setupBinge({ scanResults: [null] });
+
+  const event = keydown(win, { key: 's', code: 'KeyS' });
+  assert.equal(event.prevented, false);
+  assert.deepEqual(binge.scans, [{ manual: true }]);
+  assert.deepEqual(dock.notifies, []);
+  assert.deepEqual(dock.announcements, []);
+});
+
+test('J and L seek the video by ten seconds with clamping', async () => {
+  const seekVideo = { currentTime: 120, duration: 200 };
+  const { win } = await setupBinge({ video: seekVideo });
+
+  keydown(win, { key: 'j', code: 'KeyJ' });
+  assert.equal(seekVideo.currentTime, 110);
+
+  keydown(win, { key: 'l', code: 'KeyL' });
+  assert.equal(seekVideo.currentTime, 120);
+
+  seekVideo.currentTime = 3;
+  keydown(win, { key: 'j', code: 'KeyJ' });
+  assert.equal(seekVideo.currentTime, 0);
+});
+
+test('J and L clamp to the duration and do nothing without a video', async () => {
+  const seekVideo = { currentTime: 196, duration: 200 };
+  const { win } = await setupBinge({ video: seekVideo });
+
+  keydown(win, { key: 'l', code: 'KeyL' });
+  assert.equal(seekVideo.currentTime, 200);
+
+  const noVideo = await setupBinge({ video: null });
+  const event = keydown(noVideo.win, { key: 'l', code: 'KeyL' });
+  assert.equal(event.prevented, false);
+});
+
+test('seek keys do not hijack YouTube native shortcuts', async () => {
+  const seekVideo = { currentTime: 120, duration: 200 };
+  const { win } = await setupBinge({
+    site: { id: 'youtube', label: 'YouTube', accent: '#ff0000', videoStrategy: 'largest' },
+    video: seekVideo,
+  });
+
+  const event = keydown(win, { key: 'j', code: 'KeyJ' });
+  assert.equal(event.prevented, false);
+  assert.equal(seekVideo.currentTime, 120, 'YouTube J/L is native and must not be touched');
+});
+
+test('the tick runs one automatic scan with visual-only feedback', async () => {
+  const { app, dock, binge } = await setupBinge({ scanResults: [{ kind: 'intro', label: 'Skip Intro' }] });
+
+  await app.tickForTest();
+  assert.deepEqual(binge.scans, [{ manual: false }]);
+  assert.deepEqual(dock.notifies, ['Intro skipped']);
+  assert.deepEqual(dock.announcements, [], 'automatic skips stay silent for screen readers');
+});
+
+test('no automatic scan runs without a binge module', async () => {
+  const { app } = await setupBinge({ noBinge: true });
+  await app.tickForTest();
+});
+
+test('syncDock writes the household dataset flag from settings', async () => {
+  const { app, doc } = await setupBinge({ storedSettings: { householdBypass: true } });
+  assert.equal(doc.documentElement.dataset.speedKeysHousehold, 'on');
+
+  await app.updateSettings({ householdBypass: false });
+  assert.equal(doc.documentElement.dataset.speedKeysHousehold, 'off');
+});
+
+test('household flag stays off for other sites even when enabled', async () => {
+  const { doc } = await setupBinge({
+    site: { id: 'youtube', label: 'YouTube', accent: '#ff0000', videoStrategy: 'largest' },
+    storedSettings: { householdBypass: true },
+  });
+
+  assert.equal(doc.documentElement.dataset.speedKeysHousehold, 'off');
+});
+
+test('interactions are created on start with app context and attach/detach', async () => {
+  const { interactionsFactory, app } = await setupBinge();
+
+  assert.equal(interactionsFactory.calls.length, 2, 'one factory call plus one attach');
+  const options = interactionsFactory.calls[0];
+  assert.equal(typeof options.getVideo, 'function');
+  assert.equal(typeof options.getSettings, 'function');
+  assert.deepEqual(interactionsFactory.calls.filter((c) => c === 'attach'), ['attach']);
+
+  app.stop();
+  assert.deepEqual(interactionsFactory.calls.filter((c) => c === 'detach'), ['detach']);
 });
