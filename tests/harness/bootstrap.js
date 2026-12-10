@@ -9,6 +9,8 @@ const players = createPlayerModule();
 const apps = createAppModule();
 const docks = createDockModule();
 const videos = createVideoHostModule();
+const bingeModule = createBingeModule();
+const interactionsModule = createInteractionsModule();
 
 const site = Object.freeze({
   id: 'test',
@@ -17,6 +19,9 @@ const site = Object.freeze({
   onAccent: '#ffffff',
   videoStrategy: 'largest',
   isWatchPath: () => true,
+  playerContainer: 'main',
+  binge: Object.freeze(['intro', 'recap', 'next']),
+  interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
 });
 
 const settingsStore = stores.createLocalStore(
@@ -39,6 +44,13 @@ const app = apps.createApp({
   settings,
   keyboard,
   createDock: docks.createDock,
+  binge: bingeModule.createBinge({
+    site,
+    doc: document,
+    win: harnessWindow,
+    getSettings: () => app.getState().settings,
+  }),
+  createInteractions: interactionsModule.createInteractions,
   loadRate: () => {
     try {
       return rate.parseRate(harnessWindow.localStorage.getItem('speed-keys:rate'));
@@ -58,4 +70,26 @@ const app = apps.createApp({
 });
 
 harnessWindow.__speedKeysHarness = { app, site };
+
+// Optional ?skips fixture: visible skip buttons for binge E2E tests.
+if (new URLSearchParams(harnessWindow.location?.search || '').has('skips')) {
+  harnessWindow.__skipClicks = { intro: 0, recap: 0, next: 0 };
+
+  function makeSkipButton(id, label, kind) {
+    const button = document.createElement('button');
+    button.id = id;
+    button.textContent = label;
+    button.style.cssText =
+      'position: fixed; right: 16px; bottom: 120px; z-index: 2147483000; padding: 10px 16px;';
+    button.addEventListener('click', () => {
+      harnessWindow.__skipClicks[kind] += 1;
+    });
+    document.body.append(button);
+    return button;
+  }
+
+  makeSkipButton('skip-intro', 'Skip Intro', 'intro');
+  makeSkipButton('skip-recap', 'Skip Recap', 'recap');
+  makeSkipButton('skip-next', 'Next Episode', 'next');
+}
 app.start();

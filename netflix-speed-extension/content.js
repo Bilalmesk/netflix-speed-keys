@@ -2247,6 +2247,106 @@ function createDockModule() {
       onResetSettings();
     });
 
+    const BINGE_CHECKBOXES = [
+      ['sk-binge-skip-intro', 'skipIntro', 'Skip intro'],
+      ['sk-binge-skip-recap', 'skipRecap', 'Skip recap'],
+      ['sk-binge-skip-credits', 'skipCredits', 'Skip credits'],
+      ['sk-binge-next', 'nextEpisode', 'Next episode'],
+      ['sk-binge-still', 'dismissStillWatching', 'Dismiss "still watching"'],
+    ];
+    const PLAYER_CHECKBOXES = [
+      ['sk-wheel-volume', 'wheelVolume', 'Wheel volume'],
+      ['sk-dblclick-fullscreen', 'doubleClickFullscreen', 'Double-click fullscreen'],
+    ];
+
+    function buildToggleRow(definition, groupSettings, group) {
+      const [id, key, label] = definition;
+      const input = element('input', {
+        type: 'checkbox',
+        id,
+        checked: groupSettings?.[key] === true,
+      });
+      input.addEventListener('change', () => {
+        onSettingsChange({ [group]: { [key]: input.checked } });
+      });
+      checkboxInputs.set(id, input);
+      return element('label', { className: 'sk-field' }, [
+        element('span', { text: label }),
+        input,
+      ]);
+    }
+
+    const checkboxInputs = new Map();
+
+    function buildBingeGroups() {
+      const groups = [];
+      const bingeCaps = Array.isArray(site.binge) ? site.binge : [];
+      const bingeSettings = currentSettings.binge ?? {};
+
+      if (bingeCaps.length) {
+        const rows = BINGE_CHECKBOXES.filter(([, key]) => {
+          const kind = {
+            skipIntro: 'intro',
+            skipRecap: 'recap',
+            skipCredits: 'credits',
+            nextEpisode: 'next',
+            dismissStillWatching: 'stillWatching',
+          }[key];
+          return bingeCaps.includes(kind);
+        }).map((definition) => buildToggleRow(definition, bingeSettings, 'binge'));
+
+        if (rows.length) {
+          groups.push(
+            element('details', { className: 'sk-group' }, [
+              element('summary', { text: 'Binge' }),
+              ...rows,
+            ]),
+          );
+        }
+      }
+
+      if (site.interactions?.wheelVolume === true || site.interactions?.doubleClickFullscreen === true) {
+        const rows = PLAYER_CHECKBOXES.filter(([, key]) => site.interactions[key] === true).map(
+          (definition) => buildToggleRow(definition, currentSettings.interactions ?? {}, 'interactions'),
+        );
+
+        groups.push(
+          element('details', { className: 'sk-group' }, [
+            element('summary', { text: 'Player' }),
+            ...rows,
+          ]),
+        );
+      }
+
+      if (site.id === 'netflix') {
+        const input = element('input', {
+          type: 'checkbox',
+          id: 'sk-household-bypass',
+          checked: currentSettings.householdBypass === true,
+        });
+        input.addEventListener('change', () => {
+          onSettingsChange({ householdBypass: input.checked });
+        });
+        checkboxInputs.set('sk-household-bypass', input);
+
+        groups.push(
+          element('details', { className: 'sk-group' }, [
+            element('summary', { text: 'Netflix' }),
+            element('label', { className: 'sk-field' }, [
+              element('span', { text: 'Skip household check' }),
+              input,
+            ]),
+            element('p', {
+              className: 'sk-group-note',
+              text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
+            }),
+          ]),
+        );
+      }
+
+      return groups;
+    }
+
     const closeSettings = element('button', {
       type: 'button',
       className: 'sk-close-settings',
@@ -2273,6 +2373,7 @@ function createDockModule() {
           element('span', { text: 'Start collapsed' }),
           startCollapsedInput,
         ]),
+        ...buildBingeGroups(),
         element('div', { className: 'sk-settings-actions' }, [
           resetSettings,
           closeSettings,
@@ -2324,6 +2425,12 @@ function createDockModule() {
       'aria-live': 'polite',
       'aria-atomic': 'true',
     });
+    const liveAction = element('div', {
+      className: 'sk-live-action',
+      role: 'status',
+      'aria-live': 'polite',
+      'aria-atomic': 'true',
+    });
 
     const panel = element(
       'section',
@@ -2333,7 +2440,7 @@ function createDockModule() {
         'aria-label': 'Playback speed controls',
         hidden: collapsed,
       },
-      [header, readout, slider, presets, actions, settingsPanel, footer, live],
+      [header, readout, slider, presets, actions, settingsPanel, footer, live, liveAction],
     );
 
     root.append(pill, panel);
@@ -2539,6 +2646,18 @@ function createDockModule() {
       announceRate();
     }
 
+    function notify(message) {
+      if (!enabled || !active) return;
+      flash(message);
+    }
+
+    function announce(message) {
+      liveAction.textContent = '';
+      schedule(() => {
+        liveAction.textContent = message;
+      }, 0);
+    }
+
     function setEnabled(value) {
       enabled = Boolean(value);
       if (!enabled) {
@@ -2568,6 +2687,28 @@ function createDockModule() {
       siteEnabledInput.checked = next.perSite[site.id] !== false;
       showDockInput.checked = next.showDock;
       startCollapsedInput.checked = next.startCollapsed;
+
+      for (const [id, key] of [
+        ['sk-binge-skip-intro', 'skipIntro'],
+        ['sk-binge-skip-recap', 'skipRecap'],
+        ['sk-binge-skip-credits', 'skipCredits'],
+        ['sk-binge-next', 'nextEpisode'],
+        ['sk-binge-still', 'dismissStillWatching'],
+      ]) {
+        const input = checkboxInputs.get(id);
+        if (input) input.checked = next.binge?.[key] === true;
+      }
+
+      for (const [id, key] of [
+        ['sk-wheel-volume', 'wheelVolume'],
+        ['sk-dblclick-fullscreen', 'doubleClickFullscreen'],
+      ]) {
+        const input = checkboxInputs.get(id);
+        if (input) input.checked = next.interactions?.[key] === true;
+      }
+
+      const householdInput = checkboxInputs.get('sk-household-bypass');
+      if (householdInput) householdInput.checked = next.householdBypass === true;
 
       if (next.startCollapsed !== previousStartCollapsed && !settingsOpen()) {
         collapsed = next.startCollapsed;
@@ -2713,6 +2854,8 @@ function createDockModule() {
         updateRate(value);
       },
       flash,
+      notify,
+      announce,
       setSettings,
       setEnabled,
       setActive,

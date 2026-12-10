@@ -22,6 +22,59 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator(HOST)).toBeVisible();
 });
 
+test('auto-skip clicks the intro button and flashes the dock', async ({ page }) => {
+  await page.goto('/?skips');
+  await expect(page.locator('#skip-intro')).toBeVisible();
+
+  const host = page.locator(HOST);
+  await expect(host).toContainText('Intro skipped', { timeout: 3000 });
+  await expect.poll(() => page.evaluate(() => window.__skipClicks.intro)).toBe(1);
+});
+
+test('manual S skip works even when the binge toggles are off', async ({ page }) => {
+  await page.goto('/?skips');
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('speed-keys:settings');
+    const next = { ...(raw ? JSON.parse(raw) : {}), binge: { skipIntro: false } };
+    localStorage.setItem('speed-keys:settings', JSON.stringify(next));
+  });
+  await page.reload();
+  await expect(page.locator(HOST)).toBeVisible();
+
+  await page.keyboard.press('s');
+
+  const host = page.locator(HOST);
+  await expect(host).toContainText('Intro skipped', { timeout: 3000 });
+  await expect.poll(() => page.evaluate(() => window.__skipClicks.intro)).toBe(1);
+  await expect(host.locator('.sk-live-action')).toHaveText('Intro skipped');
+});
+
+test('dock settings groups toggle and persist binge settings', async ({ page }) => {
+  const host = page.locator(HOST);
+
+  await page.keyboard.press('Escape').catch(() => {});
+  await host.locator('.sk-pill-main').click();
+  await host.locator('.sk-settings-toggle').click();
+
+  const bingeGroup = host.locator('.sk-group', { hasText: 'Binge' });
+  await expect(bingeGroup.locator('input[type="checkbox"]')).toHaveCount(3);
+  await bingeGroup.locator('summary').click();
+
+  await bingeGroup.locator('input#sk-binge-skip-intro').uncheck();
+  await expect.poll(() => storedSettings(page)).toBeTruthy();
+  await expect
+    .poll(() => storedSettings(page).then((s) => s.binge.skipIntro))
+    .toBe(false);
+
+  const playerGroup = host.locator('.sk-group', { hasText: 'Player' });
+  await expect(playerGroup.locator('input[type="checkbox"]')).toHaveCount(2);
+  await playerGroup.locator('summary').click();
+  await playerGroup.locator('input#sk-wheel-volume').uncheck();
+  await expect
+    .poll(() => storedSettings(page).then((s) => s.interactions.wheelVolume))
+    .toBe(false);
+});
+
 test('pill starts collapsed and the keyboard drives the video', async ({ page }) => {
   const host = page.locator(HOST);
 
