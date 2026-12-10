@@ -837,7 +837,6 @@ function createBingeModule() {
       /\bstill\s+watching\b/i,
       /\bcontinue\s+watching\b/i,
       /\bkeep\s+watching\b/i,
-      /\byes\b/i,
     ]),
   });
 
@@ -1933,7 +1932,8 @@ function createStylesModule() {
       letter-spacing: 0.01em;
     }
 
-    .sk-live {
+    .sk-live,
+    .sk-live-action {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1943,6 +1943,54 @@ function createStylesModule() {
       clip-path: inset(50%);
       white-space: nowrap;
       border: 0;
+    }
+
+    .sk-group {
+      margin-top: 2px;
+      border-top: 1px solid var(--sk-line);
+      padding-top: 8px;
+    }
+
+    .sk-group summary {
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--sk-text);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .sk-group summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .sk-group summary::before {
+      content: '+';
+      width: 12px;
+      text-align: center;
+      color: var(--sk-muted);
+    }
+
+    .sk-group[open] summary::before {
+      content: '−';
+    }
+
+    .sk-group[open] summary {
+      margin-bottom: 4px;
+    }
+
+    .sk-group .sk-field {
+      margin-left: 18px;
+    }
+
+    .sk-group-note {
+      margin: 6px 0 0 18px;
+      color: var(--sk-muted);
+      font-size: 10px;
+      line-height: 1.45;
     }
 
     .sk-root[data-flash="true"] .sk-pill,
@@ -2609,7 +2657,7 @@ function createDockModule() {
       updateRate(currentRate);
     }
 
-    function flash(message) {
+    function flashVisual(message) {
       if (!enabled || !active) return;
 
       flashing = true;
@@ -2642,13 +2690,16 @@ function createDockModule() {
         if (message) hint.textContent = 'subtitles in sync';
         renderVisibility();
       }, 2600);
+    }
 
+    function flash(message) {
+      flashVisual(message);
       announceRate();
     }
 
     function notify(message) {
-      if (!enabled || !active) return;
-      flash(message);
+      // Visual flash only — automatic actions stay silent for screen readers.
+      flashVisual(message);
     }
 
     function announce(message) {

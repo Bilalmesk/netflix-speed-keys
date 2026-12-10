@@ -36,7 +36,6 @@ function createBingeModule() {
       /\bstill\s+watching\b/i,
       /\bcontinue\s+watching\b/i,
       /\bkeep\s+watching\b/i,
-      /\byes\b/i,
     ]),
   });
 

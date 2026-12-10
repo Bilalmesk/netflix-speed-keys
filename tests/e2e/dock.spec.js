@@ -47,7 +47,34 @@ test('manual S skip works even when the binge toggles are off', async ({ page })
   await expect(host).toContainText('Intro skipped', { timeout: 3000 });
   await expect.poll(() => page.evaluate(() => window.__skipClicks.intro)).toBe(1);
   await expect(host.locator('.sk-live-action')).toHaveText('Intro skipped');
+  // The manual-skip live region must be visually hidden, not a second visible line.
+  await expect(host.locator('.sk-live-action')).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(host.locator('.sk-live-action')).toHaveCSS('width', '1px');
 });
+
+test('automatic skip does not announce the playback rate', async ({ page }) => {
+  await page.goto('/?skips');
+  await expect(page.locator('#skip-intro')).toBeVisible();
+
+  const host = page.locator(HOST);
+  await expect(host).toContainText('Intro skipped', { timeout: 3000 });
+
+  // notify() is visual-only: the rate live region must stay empty.
+  await expect(host.locator('.sk-live')).toHaveText('');
+});
+
+test('binge settings groups are collapsed by default and expand with a summary click', async ({ page }) => {
+  const host = page.locator(HOST);
+  await host.locator('.sk-pill-main').click();
+  await host.locator('.sk-settings-toggle').click();
+
+  const bingeGroup = host.locator('.sk-group', { hasText: 'Binge' });
+  await expect(bingeGroup).not.toHaveAttribute('open', '');
+  await bingeGroup.locator('summary').click();
+  await expect(bingeGroup).toHaveAttribute('open', '');
+  await expect(bingeGroup.locator('summary')).toHaveCSS('cursor', 'pointer');
+});
+
 
 test('dock settings groups toggle and persist binge settings', async ({ page }) => {
   const host = page.locator(HOST);

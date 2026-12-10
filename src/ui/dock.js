@@ -626,7 +626,7 @@ function createDockModule() {
       updateRate(currentRate);
     }
 
-    function flash(message) {
+    function flashVisual(message) {
       if (!enabled || !active) return;
 
       flashing = true;
@@ -659,13 +659,16 @@ function createDockModule() {
         if (message) hint.textContent = 'subtitles in sync';
         renderVisibility();
       }, 2600);
+    }
 
+    function flash(message) {
+      flashVisual(message);
       announceRate();
     }
 
     function notify(message) {
-      if (!enabled || !active) return;
-      flash(message);
+      // Visual flash only — automatic actions stay silent for screen readers.
+      flashVisual(message);
     }
 
     function announce(message) {

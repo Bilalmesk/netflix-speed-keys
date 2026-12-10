@@ -240,6 +240,23 @@ test('still-watching and dismiss prompts match', () => {
   assert.equal(found.kind, 'stillWatching');
 });
 
+test('a bare Yes button never matches still-watching', () => {
+  const binge = createBingeModule();
+  const yes = fakeButton('Yes');
+  const doc = fakeDoc([yes]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['stillWatching'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found, null);
+  assert.equal(yes.clicks, 0);
+});
+
 test('isAvailable reports what the site supports', () => {
   const binge = createBingeModule();
   const instance = binge.createBinge({
