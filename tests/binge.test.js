@@ -1,0 +1,254 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createBingeModule } = require('../src/core/binge.js');
+const { createSitesModule } = require('../src/core/sites.js');
+
+const sites = createSitesModule();
+
+function fakeButton(label, opts = {}) {
+  const button = {
+    textContent: label,
+    getAttribute: (name) => (name === 'aria-label' ? (opts.ariaLabel ?? '') : ''),
+    getBoundingClientRect: () => ({ width: opts.hidden ? 0 : 120, height: opts.hidden ? 0 : 30 }),
+    click: () => {
+      button.clicks += 1;
+      opts.onClick?.();
+    },
+    clicks: 0,
+  };
+  return button;
+}
+
+function fakeDoc(buttons) {
+  return {
+    querySelectorAll: () => buttons,
+  };
+}
+
+function fakeWin() {
+  return {
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+  };
+}
+
+test('exposes the action order and settings mapping', () => {
+  const binge = createBingeModule();
+  assert.deepEqual(binge.ACTION_ORDER, ['intro', 'recap', 'credits', 'next', 'stillWatching']);
+  assert.deepEqual(binge.SETTING_BY_KIND, {
+    intro: 'skipIntro',
+    recap: 'skipRecap',
+    credits: 'skipCredits',
+    next: 'nextEpisode',
+    stillWatching: 'dismissStillWatching',
+  });
+});
+
+test('findAction clicks the visible Skip Intro button and reports it', () => {
+  const binge = createBingeModule();
+  const intro = fakeButton('Skip Intro');
+  const doc = fakeDoc([intro]);
+  const clicked = new WeakSet();
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['intro'],
+    clicked,
+    win: fakeWin(),
+  });
+
+  assert.ok(found, 'expected an action');
+  assert.equal(found.kind, 'intro');
+  assert.equal(found.element, intro);
+  assert.equal(found.label, 'Skip Intro');
+
+  found.element.click();
+  assert.equal(intro.clicks, 1);
+});
+
+test('findAction ignores deny-listed and unrelated buttons', () => {
+  const binge = createBingeModule();
+  const nav = fakeButton('Skip navigation');
+  const ad = fakeButton('Skip ad', { ariaLabel: 'Skip advertisement' });
+  const unrelated = fakeButton('Play next trailer');
+  const doc = fakeDoc([nav, ad, unrelated]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['intro', 'recap', 'next', 'stillWatching'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found, null);
+});
+
+test('findAction prefers intro over recap when both are present', () => {
+  const binge = createBingeModule();
+  const recap = fakeButton('Skip Recap');
+  const intro = fakeButton('Skip Intro');
+  const doc = fakeDoc([recap, intro]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['intro', 'recap'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found.kind, 'intro');
+});
+
+test('scan respects the per-kind settings toggles', () => {
+  const binge = createBingeModule();
+  const intro = fakeButton('Skip Intro');
+  const recap = fakeButton('Skip recap');
+  const doc = fakeDoc([intro, recap]);
+  const clickedIntro = new WeakSet();
+
+  const settings = { binge: { skipIntro: false, skipRecap: true } };
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc,
+    win: fakeWin(),
+    getSettings: () => settings,
+  });
+
+  const result = instance.scan();
+  assert.ok(result, 'recap should be clicked');
+  assert.equal(result.kind, 'recap');
+  assert.equal(recap.clicks, 1);
+  assert.equal(intro.clicks, 0);
+});
+
+test('scan with manual:true ignores settings and never clicks next', () => {
+  const binge = createBingeModule();
+  const intro = fakeButton('Skip Intro');
+  const next = fakeButton('Next Episode');
+  const doc = fakeDoc([intro, next]);
+
+  const settings = { binge: { skipIntro: false, nextEpisode: true } };
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc,
+    win: fakeWin(),
+    getSettings: () => settings,
+  });
+
+  const result = instance.scan({ manual: true });
+  assert.ok(result, 'manual intro skip should work');
+  assert.equal(result.kind, 'intro');
+  assert.equal(intro.clicks, 1);
+  assert.equal(next.clicks, 0);
+});
+
+test('manual scan returns null when only a next-episode button exists', () => {
+  const binge = createBingeModule();
+  const next = fakeButton('Next Episode');
+  const doc = fakeDoc([next]);
+
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc,
+    win: fakeWin(),
+    getSettings: () => ({ binge: {} }),
+  });
+
+  assert.equal(instance.scan({ manual: true }), null);
+});
+
+test('a clicked button is never clicked again', () => {
+  const binge = createBingeModule();
+  const intro = fakeButton('Skip Intro');
+  const doc = fakeDoc([intro]);
+
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc,
+    win: fakeWin(),
+    getSettings: () => ({ binge: { skipIntro: true } }),
+  });
+
+  const first = instance.scan();
+  assert.ok(first);
+  assert.equal(intro.clicks, 1);
+
+  const second = instance.scan();
+  assert.equal(second, null);
+  assert.equal(intro.clicks, 1);
+});
+
+test('site.binge capability list gates scanning', () => {
+  const binge = createBingeModule();
+  const credits = fakeButton('Skip credits');
+  const doc = fakeDoc([credits]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['credits'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found, null, 'Netflix does not offer credits skipping');
+
+  const foundOnPrime = binge.findAction({
+    doc: fakeDoc([fakeButton('Skip credits')]),
+    site: sites.SITES.primevideo,
+    kinds: ['credits'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+  assert.ok(foundOnPrime, 'Prime Video offers credits skipping');
+});
+
+test('hidden buttons are ignored', () => {
+  const binge = createBingeModule();
+  const hidden = fakeButton('Skip Intro', { hidden: true });
+  const doc = fakeDoc([hidden]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['intro'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found, null);
+});
+
+test('still-watching and dismiss prompts match', () => {
+  const binge = createBingeModule();
+  const prompt = fakeButton('Are you still watching?', { ariaLabel: 'Continue watching' });
+  const doc = fakeDoc([prompt]);
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.netflix,
+    kinds: ['stillWatching'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.ok(found);
+  assert.equal(found.kind, 'stillWatching');
+});
+
+test('isAvailable reports what the site supports', () => {
+  const binge = createBingeModule();
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc: fakeDoc([]),
+    win: fakeWin(),
+    getSettings: () => ({ binge: {} }),
+  });
+
+  assert.equal(instance.isAvailable('intro'), true);
+  assert.equal(instance.isAvailable('credits'), false);
+});
