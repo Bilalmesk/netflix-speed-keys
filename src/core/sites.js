@@ -9,6 +9,9 @@ function createSitesModule() {
       onAccent: '#ffffff',
       videoStrategy: 'largest',
       isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
+      playerContainer: '.watch-video',
+      binge: Object.freeze(['intro', 'recap', 'next', 'stillWatching']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
     }),
     crunchyroll: Object.freeze({
       id: 'crunchyroll',
@@ -17,6 +20,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => /\/watch\//.test(path),
+      playerContainer: '#vilos-player',
+      binge: Object.freeze(['intro', 'credits', 'next']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     primevideo: Object.freeze({
       id: 'primevideo',
@@ -25,6 +31,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'prime',
       isWatchPath: () => true,
+      playerContainer: '#dv-web-player',
+      binge: Object.freeze(['intro', 'recap', 'credits', 'next', 'stillWatching']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     youtube: Object.freeze({
       id: 'youtube',
@@ -33,6 +42,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
+      playerContainer: '#movie_player',
+      binge: Object.freeze([]),
+      interactions: Object.freeze({ wheelVolume: false, doubleClickFullscreen: false }),
     }),
   });
 

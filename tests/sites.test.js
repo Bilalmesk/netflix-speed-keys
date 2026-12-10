@@ -58,3 +58,39 @@ test('exposes exactly four supported sites', () => {
     'youtube',
   ]);
 });
+
+test('per-site binge and interaction capabilities match the v2.1 matrix', () => {
+  assert.deepEqual(sites.SITES.netflix.binge, ['intro', 'recap', 'next', 'stillWatching']);
+  assert.equal(sites.SITES.netflix.playerContainer, '.watch-video');
+  assert.deepEqual(sites.SITES.netflix.interactions, {
+    wheelVolume: true,
+    doubleClickFullscreen: false,
+  });
+
+  assert.deepEqual(sites.SITES.crunchyroll.binge, ['intro', 'credits', 'next']);
+  assert.equal(sites.SITES.crunchyroll.playerContainer, '#vilos-player');
+  assert.deepEqual(sites.SITES.crunchyroll.interactions, {
+    wheelVolume: true,
+    doubleClickFullscreen: true,
+  });
+
+  assert.deepEqual(sites.SITES.primevideo.binge, [
+    'intro',
+    'recap',
+    'credits',
+    'next',
+    'stillWatching',
+  ]);
+  assert.equal(sites.SITES.primevideo.playerContainer, '#dv-web-player');
+  assert.deepEqual(sites.SITES.primevideo.interactions, {
+    wheelVolume: true,
+    doubleClickFullscreen: true,
+  });
+
+  assert.deepEqual(sites.SITES.youtube.binge, []);
+  assert.equal(sites.SITES.youtube.playerContainer, '#movie_player');
+  assert.deepEqual(sites.SITES.youtube.interactions, {
+    wheelVolume: false,
+    doubleClickFullscreen: false,
+  });
+});
