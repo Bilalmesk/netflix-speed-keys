@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Speed Keys Studio",
-  "version": "2.0.0",
+  "version": "2.1.0",
+  "minimum_chrome_version": "111",
   "description": "A speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay in sync.",
   "icons": {
     "16": "icons/icon16.png",
@@ -27,6 +28,12 @@
       ],
       "js": ["content.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.netflix.com/*"],
+      "js": ["household-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ]
 }

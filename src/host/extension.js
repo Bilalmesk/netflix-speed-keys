@@ -52,6 +52,22 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
         return true;
       }
 
+      if (message.type === 'speedkeys:skip') {
+        host.ready.then(() => {
+          try {
+            const result = host.app.manualSkip();
+            sendResponse({
+              ok: true,
+              skipped: Boolean(result),
+              kind: result?.kind ?? null,
+            });
+          } catch {
+            sendResponse({ ok: false });
+          }
+        });
+        return true;
+      }
+
       return false;
     });
   }

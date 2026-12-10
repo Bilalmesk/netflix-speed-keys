@@ -19,6 +19,20 @@ function createHostModule() {
     const apps = createAppModule();
     const docks = createDockModule();
     const videos = createVideoHostModule();
+    const household = createHouseholdModule();
+    const binge = createBingeModule();
+    const interactions = createInteractionsModule();
+
+    // Opt-in household-check helper: the flag is written by the app from
+    // settings; the patch only acts while it reads 'on'.
+    try {
+      household.install({
+        win,
+        isEnabled: () => doc?.documentElement?.dataset?.speedKeysHousehold === 'on',
+      });
+    } catch {
+      // The page keeps working if the patch cannot install.
+    }
 
     const settingsStore =
       storageKind === 'chrome'
@@ -31,6 +45,10 @@ function createHostModule() {
       initialRate: null,
     });
 
+    const bingeModule = binge;
+    const interactionsModule = interactions;
+    const videosModule = videos;
+
     const app = apps.createApp({
       site,
       settingsStore,
@@ -39,6 +57,19 @@ function createHostModule() {
       settings,
       keyboard,
       createDock: docks.createDock,
+      binge: bingeModule.createBinge({
+        site,
+        doc,
+        win,
+        getSettings: () => {
+          try {
+            return app?.getState().settings ?? null;
+          } catch {
+            return null;
+          }
+        },
+      }),
+      createInteractions: interactionsModule.createInteractions,
       loadRate: () => {
         try {
           const current = win.localStorage.getItem('speed-keys:rate');

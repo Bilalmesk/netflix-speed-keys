@@ -78,8 +78,20 @@ function createSettingsModule() {
       primevideo: true,
       youtube: true,
     }),
+    binge: Object.freeze({
+      skipIntro: true,
+      skipRecap: true,
+      skipCredits: false,
+      nextEpisode: false,
+      dismissStillWatching: true,
+    }),
+    interactions: Object.freeze({
+      wheelVolume: true,
+      doubleClickFullscreen: true,
+    }),
+    householdBypass: false,
     position: Object.freeze({ x: null, y: null }),
-    version: 2,
+    version: 3,
   });
 
   function normalizePosition(raw) {
@@ -102,6 +114,20 @@ function createSettingsModule() {
     return result;
   }
 
+  function normalizeGroup(raw, defaults) {
+    const result = { ...defaults };
+    if (!raw || typeof raw !== 'object') return result;
+
+    for (const [key, value] of Object.entries(raw)) {
+      if (key in defaults && typeof value === 'boolean') result[key] = value;
+    }
+
+    return result;
+  }
+
+  const normalizeBinge = (raw) => normalizeGroup(raw, DEFAULT_SETTINGS.binge);
+  const normalizeInteractions = (raw) => normalizeGroup(raw, DEFAULT_SETTINGS.interactions);
+
   function normalizeSettings(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const step = Number(source.step);
@@ -114,8 +140,14 @@ function createSettingsModule() {
           ? source.startCollapsed
           : DEFAULT_SETTINGS.startCollapsed,
       perSite: normalizePerSite(source.perSite),
+      binge: normalizeBinge(source.binge),
+      interactions: normalizeInteractions(source.interactions),
+      householdBypass:
+        typeof source.householdBypass === 'boolean'
+          ? source.householdBypass
+          : DEFAULT_SETTINGS.householdBypass,
       position: normalizePosition(source.position),
-      version: 2,
+      version: 3,
     };
   }
 
@@ -130,6 +162,20 @@ function createSettingsModule() {
         ...base.perSite,
         ...(changes.perSite && typeof changes.perSite === 'object' ? changes.perSite : {}),
       },
+      binge: {
+        ...base.binge,
+        ...(changes.binge && typeof changes.binge === 'object' ? changes.binge : {}),
+      },
+      interactions: {
+        ...base.interactions,
+        ...(changes.interactions && typeof changes.interactions === 'object'
+          ? changes.interactions
+          : {}),
+      },
+      householdBypass:
+        typeof changes.householdBypass === 'boolean'
+          ? changes.householdBypass
+          : base.householdBypass,
       position: Object.hasOwn(changes, 'position')
         ? { ...base.position, ...(changes.position || {}) }
         : base.position,
@@ -215,6 +261,11 @@ function createKeyboardModule() {
     const isReset = (key === '0' || code === 'Numpad0') && !source.shiftKey;
     if (isReset) return 'reset';
 
+    const lowerKey = typeof key === 'string' ? key.toLowerCase() : '';
+    if (lowerKey === 's' || code === 'KeyS') return 'skip';
+    if (lowerKey === 'j' || code === 'KeyJ') return 'seekBack';
+    if (lowerKey === 'l' || code === 'KeyL') return 'seekFwd';
+
     return null;
   }
 
@@ -254,6 +305,9 @@ function createSitesModule() {
       onAccent: '#ffffff',
       videoStrategy: 'largest',
       isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
+      playerContainer: '.watch-video',
+      binge: Object.freeze(['intro', 'recap', 'next', 'stillWatching']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
     }),
     crunchyroll: Object.freeze({
       id: 'crunchyroll',
@@ -262,6 +316,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => /\/watch\//.test(path),
+      playerContainer: '#vilos-player',
+      binge: Object.freeze(['intro', 'credits', 'next']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     primevideo: Object.freeze({
       id: 'primevideo',
@@ -270,6 +327,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'prime',
       isWatchPath: () => true,
+      playerContainer: '#dv-web-player',
+      binge: Object.freeze(['intro', 'recap', 'credits', 'next', 'stillWatching']),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     youtube: Object.freeze({
       id: 'youtube',
@@ -278,6 +338,9 @@ function createSitesModule() {
       onAccent: '#111318',
       videoStrategy: 'largest',
       isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
+      playerContainer: '#movie_player',
+      binge: Object.freeze([]),
+      interactions: Object.freeze({ wheelVolume: false, doubleClickFullscreen: false }),
     }),
   });
 
@@ -531,7 +594,574 @@ function createPlayerModule() {
 
 'use strict';
 
+// Opt-in Netflix household-check helper.
+//
+// Ported from lkmvip's MIT-licensed `netflix_skip_household.js` (v2): patch
+// fetch/XHR in the page's main world, intercept Netflix GraphQL responses
+// that carry the household interstitial payloads, and replace them with `{}`
+// so the "looking for your household?" modal never reaches the player.
+// Response patching (rather than request blocking) keeps the player UI and
+// its controls working. Everything passes through untouched unless enabled.
+
+function createHouseholdModule() {
+  const HOUSEHOLD_FIELDS = Object.freeze(['clcsInterstitialLolomo', 'clcsInterstitialPlaybackV2']);
+  const patchedPrototypes = new WeakSet();
+
+  function isNetflixGraphQL(input) {
+    let raw = null;
+
+    if (typeof input === 'string') {
+      raw = input;
+    } else if (input && typeof input === 'object' && typeof input.url === 'string') {
+      raw = input.url;
+    }
+
+    if (!raw) return false;
+
+    let url = null;
+    try {
+      url = new URL(raw);
+    } catch {
+      return false;
+    }
+
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    if (url.pathname !== '/graphql') return false;
+
+    const host = String(url.hostname || '').toLowerCase();
+    return host === 'netflix.com' || host.endsWith('.netflix.com');
+  }
+
+  function hasHouseholdData(data) {
+    if (!data || typeof data !== 'object') return false;
+    return HOUSEHOLD_FIELDS.some((field) =>
+      Object.prototype.hasOwnProperty.call(data, field),
+    );
+  }
+
+  function transformHouseholdPayload(payload) {
+    if (Array.isArray(payload)) {
+      let changed = false;
+      const value = payload.map((item) => {
+        const result = transformHouseholdPayload(item);
+        if (result.changed) changed = true;
+        return result.value;
+      });
+      return { changed, value };
+    }
+
+    if (payload && typeof payload === 'object' && hasHouseholdData(payload.data)) {
+      return { changed: true, value: {} };
+    }
+
+    return { changed: false, value: payload };
+  }
+
+  function cleanHeaders(headers) {
+    const cleaned = new Headers(headers);
+    for (const name of ['content-length', 'content-encoding', 'etag', 'if-none-match']) {
+      cleaned.delete(name);
+    }
+    return cleaned;
+  }
+
+  function decoratePatchedResponse(patched, original) {
+    try {
+      Object.defineProperty(patched, 'url', { value: original.url });
+      Object.defineProperty(patched, 'redirected', { value: original.redirected });
+      Object.defineProperty(patched, 'type', { value: original.type });
+    } catch {
+      // Decoration is best-effort; the body is what matters.
+    }
+    return patched;
+  }
+
+  function install({ win, doc, isEnabled } = {}) {
+    void doc;
+
+    const target = win || globalThis;
+    const enabled = typeof isEnabled === 'function' ? isEnabled : () => false;
+
+    if (target.__speedKeysHousehold) {
+      return { installed: false, fetch: false, xhr: false };
+    }
+    target.__speedKeysHousehold = true;
+
+    let fetchPatched = false;
+    let xhrPatched = false;
+
+    if (typeof target.fetch === 'function') {
+      const originalFetch = target.fetch;
+
+      target.fetch = function patchedFetch(input, init) {
+        const promise = originalFetch.call(this, input, init);
+
+        try {
+          if (!enabled() || !isNetflixGraphQL(input)) return promise;
+
+          return promise
+            .then(async (response) => {
+              if (!response || typeof response.ok !== 'boolean' || !response.ok) {
+                return response;
+              }
+              if (typeof response.clone !== 'function') return response;
+
+              const text = await response.clone().text();
+              let json = null;
+              try {
+                json = JSON.parse(text);
+              } catch {
+                return response;
+              }
+
+              const result = transformHouseholdPayload(json);
+              if (!result.changed) return response;
+
+              try {
+                const patched = new Response(JSON.stringify(result.value), {
+                  status: response.status,
+                  statusText: response.statusText,
+                  headers: cleanHeaders(response.headers),
+                });
+                return decoratePatchedResponse(patched, response);
+              } catch {
+                return response;
+              }
+            })
+            .catch(() => promise);
+        } catch {
+          return promise;
+        }
+      };
+
+      fetchPatched = true;
+    }
+
+    const XHR = target.XMLHttpRequest;
+    if (XHR && XHR.prototype && !patchedPrototypes.has(XHR.prototype)) {
+      const proto = XHR.prototype;
+      patchedPrototypes.add(proto);
+      const requestUrls = new WeakMap();
+
+      const originalOpen = proto.open;
+      if (typeof originalOpen === 'function') {
+        proto.open = function patchedOpen(method, url, ...rest) {
+          try {
+            requestUrls.set(this, String(url || ''));
+          } catch {
+            // Tracking the URL is best-effort.
+          }
+          return originalOpen.call(this, method, url, ...rest);
+        };
+        xhrPatched = true;
+      }
+
+      for (const property of ['responseText', 'response']) {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, property);
+        if (!descriptor || typeof descriptor.get !== 'function') continue;
+
+        Object.defineProperty(proto, property, {
+          configurable: true,
+          enumerable: descriptor.enumerable,
+          get: function patchedResponseGet() {
+            const value = descriptor.get.call(this);
+
+            try {
+              if (!enabled()) return value;
+              if (this.readyState !== 4) return value;
+              if (typeof this.status !== 'number' || this.status < 200 || this.status > 299) {
+                return value;
+              }
+              const responseType = String(this.responseType || '');
+              if (responseType && responseType !== 'text' && responseType !== 'json') {
+                return value;
+              }
+              if (!isNetflixGraphQL(requestUrls.get(this) ?? this.responseURL)) return value;
+
+              const isText = typeof value === 'string';
+              const json = isText ? JSON.parse(value) : value;
+              const result = transformHouseholdPayload(json);
+              if (!result.changed) return value;
+
+              return isText ? JSON.stringify(result.value) : result.value;
+            } catch {
+              return value;
+            }
+          },
+        });
+      }
+    }
+
+    return { installed: true, fetch: fetchPatched, xhr: xhrPatched };
+  }
+
+  return { HOUSEHOLD_FIELDS, isNetflixGraphQL, transformHouseholdPayload, install };
+}
+
+
+'use strict';
+
+// Binge automation: find and click the streaming sites' own skip buttons.
+// Scanning is defensive on purpose — it must never click site navigation,
+// ads, or unrelated "Skip …" controls, so it matches against a keyword
+// table with a deny list, the per-site capability list from sites.js, and
+// a visibility check, and clicks at most one highest-priority button per
+// scan (intro > recap > credits > next > still-watching).
+
+function createBingeModule() {
+  const ACTION_ORDER = Object.freeze(['intro', 'recap', 'credits', 'next', 'stillWatching']);
+
+  const SETTING_BY_KIND = Object.freeze({
+    intro: 'skipIntro',
+    recap: 'skipRecap',
+    credits: 'skipCredits',
+    next: 'nextEpisode',
+    stillWatching: 'dismissStillWatching',
+  });
+
+  // Ordered: earlier entries win when several buttons are visible at once.
+  const PATTERNS = Object.freeze({
+    intro: Object.freeze([/\bskip\s+intro\b/i, /\bskip\s+opening\b/i, /\bintro\b/i]),
+    recap: Object.freeze([/\bskip\s+recap\b/i, /\bskip\s+summary\b/i, /\brecap\b/i]),
+    credits: Object.freeze([
+      /\bskip\s+credits?\b/i,
+      /\bskip\s+(?:outro|ending)\b/i,
+      /\bskip\s+intro\s*&\s*credits?\b/i,
+    ]),
+    next: Object.freeze([
+      /\bnext\s+episode\b/i,
+      /\bnext\s+ep(?:isode)?\b/i,
+      /\bautoplay\s+next\b/i,
+    ]),
+    stillWatching: Object.freeze([
+      /\bstill\s+watching\b/i,
+      /\bcontinue\s+watching\b/i,
+      /\bkeep\s+watching\b/i,
+      /\byes\b/i,
+    ]),
+  });
+
+  // Buttons that must never be clicked even when they textually match.
+  const DENY_PATTERNS = Object.freeze([
+    /\bskip\s+navigation\b/i,
+    /\bskip\s+to\s+(?:main\s+)?content\b/i,
+    /\bskip\s+ad(?:vertisement)?s?\b/i,
+    /\bskip\s+link\b/i,
+    /\bskip\s+sign\s*in\b/i,
+    /\bskip\s+login\b/i,
+    /\bskip\s+survey\b/i,
+  ]);
+
+  const MANUAL_KINDS = Object.freeze(['intro', 'recap']);
+
+  function isVisible(element, win) {
+    if (!element) return false;
+
+    try {
+      const rect = element.getBoundingClientRect?.();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+    } catch {
+      return false;
+    }
+
+    if (typeof win?.getComputedStyle === 'function') {
+      try {
+        const style = win.getComputedStyle(element);
+        if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+      } catch {
+        // Keep going; the rect check already passed.
+      }
+    }
+
+    return true;
+  }
+
+  function elementText(element) {
+    const parts = [
+      typeof element.textContent === 'string' ? element.textContent : '',
+      element.getAttribute?.('aria-label') || '',
+      element.getAttribute?.('title') || '',
+      element.getAttribute?.('data-uia') || '',
+    ];
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function isDenied(text) {
+    return DENY_PATTERNS.some((pattern) => pattern.test(text));
+  }
+
+  function findAction({ doc, site, kinds, clicked, win } = {}) {
+    if (!doc || typeof doc.querySelectorAll !== 'function' || !site) return null;
+
+    const allowed = new Set(Array.isArray(site.binge) ? site.binge : []);
+    const wanted = (Array.isArray(kinds) ? kinds : []).filter(
+      (kind) => allowed.has(kind) && PATTERNS[kind],
+    );
+
+    if (!wanted.length) return null;
+
+    let candidates;
+    try {
+      candidates = doc.querySelectorAll('button, [role="button"]');
+    } catch {
+      return null;
+    }
+
+    for (const kind of wanted) {
+      const patterns = PATTERNS[kind];
+
+      for (const element of candidates) {
+        if (clicked?.has?.(element)) continue;
+        if (element.disabled === true || element.getAttribute?.('aria-disabled') === 'true') {
+          continue;
+        }
+        if (!isVisible(element, win)) continue;
+
+        const text = elementText(element);
+        if (!text || isDenied(text)) continue;
+
+        if (patterns.some((pattern) => pattern.test(text))) {
+          return {
+            kind,
+            element,
+            label: (element.textContent || text).replace(/\s+/g, ' ').trim().slice(0, 40),
+          };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function createBinge({ site, doc, win, getSettings, onClicked } = {}) {
+    const clicked = new WeakSet();
+
+    function isAvailable(kind) {
+      return Array.isArray(site?.binge) && site.binge.includes(kind);
+    }
+
+    function scan({ manual = false } = {}) {
+      if (!site || !doc) return null;
+
+      const settings = getSettings?.() ?? {};
+      const bingeSettings = settings.binge ?? {};
+
+      let kinds;
+      if (manual) {
+        kinds = MANUAL_KINDS;
+      } else {
+        kinds = ACTION_ORDER.filter((kind) => bingeSettings[SETTING_BY_KIND[kind]] === true);
+      }
+
+      const action = findAction({ doc, site, kinds, clicked, win });
+      if (!action) return null;
+
+      clicked.add(action.element);
+
+      try {
+        action.element.click();
+      } catch {
+        return null;
+      }
+
+      try {
+        onClicked?.(action);
+      } catch {
+        // Listener errors must not break scanning.
+      }
+
+      return { kind: action.kind, label: action.label };
+    }
+
+    return { scan, isAvailable };
+  }
+
+  return { ACTION_ORDER, SETTING_BY_KIND, findAction, createBinge };
+}
+
+
+'use strict';
+
+// Player mouse extras: wheel-over-player volume and double-click fullscreen.
+// Listeners attach to the per-site player container (with a video-rect
+// fallback), stay passive where possible, and respect the same site master
+// switch as the speed dock. YouTube and Netflix's native double-click
+// fullscreen are left untouched via the sites.js capability map.
+
+function createInteractionsModule() {
+  const VOLUME_STEP = 0.05;
+
+  function clampVolume(value) {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(1, Math.max(0, value));
+  }
+
+  function eventInsideElement(event, element) {
+    if (!element) return false;
+
+    if (element.contains?.(event.target)) return true;
+    if (event.target === element) return true;
+
+    const rect = element.getBoundingClientRect?.();
+    if (!rect) return false;
+
+    const { clientX, clientY } = event;
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return false;
+
+    return (
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    );
+  }
+
+  function createInteractions({
+    doc,
+    win,
+    site,
+    getVideo,
+    isEnabled,
+    getSettings,
+    onVolumeChange,
+  } = {}) {
+    if (!doc) return { attach: () => {}, detach: () => {} };
+
+    const containerSelector = site?.playerContainer;
+    const capabilities = site?.interactions ?? {};
+
+    function wheelEnabled() {
+      return capabilities.wheelVolume === true && getSettings?.()?.interactions?.wheelVolume === true;
+    }
+
+    function fullscreenEnabled() {
+      return (
+        capabilities.doubleClickFullscreen === true &&
+        getSettings?.()?.interactions?.doubleClickFullscreen === true
+      );
+    }
+
+    function findContainer() {
+      if (!containerSelector) return null;
+      try {
+        return doc.querySelector?.(containerSelector) ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    function handleWheel(event) {
+      try {
+        if (!isEnabled?.()) return;
+        if (!wheelEnabled()) return;
+        if (event.defaultPrevented) return;
+
+        const video = getVideo?.();
+        if (!video) return;
+
+        const container = findContainer();
+        const inside = eventInsideElement(event, container ?? video);
+        if (!inside) return;
+
+        const direction = event.deltaY < 0 ? 1 : event.deltaY > 0 ? -1 : 0;
+        if (direction === 0) return;
+
+        const next = clampVolume(video.volume + direction * VOLUME_STEP);
+        if (next === video.volume) return;
+
+        event.preventDefault();
+
+        try {
+          video.volume = next;
+        } catch {
+          return;
+        }
+
+        try {
+          onVolumeChange?.(next);
+        } catch {
+          // Feedback is best-effort.
+        }
+      } catch {
+        // Never break the page's own wheel handling.
+      }
+    }
+
+    function handleDblClick(event) {
+      try {
+        if (!isEnabled?.()) return;
+        if (!fullscreenEnabled()) return;
+        if (event.defaultPrevented) return;
+
+        const video = getVideo?.();
+        if (!video) return;
+
+        const container = findContainer();
+        if (!eventInsideElement(event, container ?? video)) return;
+
+        const active = doc.fullscreenElement || doc.webkitFullscreenElement;
+        event.preventDefault();
+
+        if (active) {
+          doc.exitFullscreen?.();
+          doc.webkitExitFullscreen?.();
+          return;
+        }
+
+        const target = container || video;
+        try {
+          const request = target.requestFullscreen?.() ?? target.webkitRequestFullscreen?.();
+          if (request && typeof request.catch === 'function') request.catch(() => {});
+        } catch {
+          // Fullscreen can be denied; the page keeps working.
+        }
+      } catch {
+        // Never break the page's own click handling.
+      }
+    }
+
+    let attached = false;
+
+    function attach() {
+      if (attached) return;
+      attached = true;
+
+      if (capabilities.wheelVolume === true) {
+        doc.addEventListener('wheel', handleWheel, { passive: false });
+      }
+      if (capabilities.doubleClickFullscreen === true) {
+        doc.addEventListener('dblclick', handleDblClick, { capture: true });
+      }
+    }
+
+    function detach() {
+      if (!attached) return;
+      attached = false;
+
+      doc.removeEventListener('wheel', handleWheel, { passive: false });
+      doc.removeEventListener('dblclick', handleDblClick, { capture: true });
+    }
+
+    return { attach, detach };
+  }
+
+  return { createInteractions, VOLUME_STEP };
+}
+
+
+'use strict';
+
 function createAppModule() {
+  const SEEK_SECONDS = 10;
+
+  const KIND_MESSAGES = {
+    intro: 'Intro skipped',
+    recap: 'Recap skipped',
+    credits: 'Credits skipped',
+    next: 'Next episode',
+    stillWatching: 'Still watching dismissed',
+  };
+
   function createApp({
     site,
     settingsStore,
@@ -545,6 +1175,8 @@ function createAppModule() {
     doc = globalThis.document,
     win = globalThis,
     now = () => Date.now(),
+    binge = null,
+    createInteractions = null,
   }) {
     let dock = null;
     let started = false;
@@ -553,6 +1185,7 @@ function createAppModule() {
     let unsubscribeSettings = null;
     let lastPath = doc?.location?.pathname || '';
     let scanQueued = false;
+    let interactions = null;
 
     const state = {
       settings: settings.normalizeSettings(null),
@@ -570,6 +1203,14 @@ function createAppModule() {
 
     function syncDock() {
       player.setEnabled?.(isEnabled());
+
+      const flag = doc?.documentElement?.dataset;
+      if (flag) {
+        flag.speedKeysHousehold =
+          site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true
+            ? 'on'
+            : 'off';
+      }
 
       if (!dock) return;
       dock.setSettings(state.settings);
@@ -607,6 +1248,28 @@ function createAppModule() {
       const action = keyboard.mapKeyEvent(event);
       if (!action) return;
 
+      if (action === 'skip') {
+        if (!player.scan()) return;
+        const result = manualSkip();
+        if (result) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      if (action === 'seekBack' || action === 'seekFwd') {
+        if (site?.id === 'youtube') return;
+        if (!player.scan()) return;
+
+        const direction = action === 'seekFwd' ? 1 : -1;
+        if (!seekBy(direction * SEEK_SECONDS)) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
       if (!player.scan()) return;
 
       event.preventDefault();
@@ -618,6 +1281,54 @@ function createAppModule() {
       }
 
       changeRate(action === 'plus' ? 1 : -1);
+    }
+
+    function manualSkip() {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!player.scan()) return null;
+
+      const result = binge.scan({ manual: true });
+      if (!result) return null;
+
+      const message = KIND_MESSAGES[result.kind] ?? result.label;
+      dock?.notify?.(message);
+      dock?.announce?.(message);
+      return result;
+    }
+
+    function seekBy(seconds) {
+      if (!started || !isEnabled()) return false;
+      if (!Number.isFinite(seconds) || seconds === 0) return false;
+
+      const video = player.scan();
+      if (!video) return false;
+
+      const current = typeof video.currentTime === 'number' ? video.currentTime : 0;
+      let next = current + seconds;
+
+      if (Number.isFinite(video.duration)) {
+        next = Math.min(video.duration, next);
+      }
+      next = Math.max(0, next);
+
+      try {
+        video.currentTime = next;
+      } catch {
+        return false;
+      }
+
+      return true;
+    }
+
+    function autoSkip() {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!player.scan()) return null;
+
+      const result = binge.scan({ manual: false });
+      if (!result) return null;
+
+      dock?.notify?.(KIND_MESSAGES[result.kind] ?? result.label);
+      return result;
     }
 
     function scan() {
@@ -646,10 +1357,12 @@ function createAppModule() {
       if (path !== lastPath) {
         lastPath = path;
         scan();
+        autoSkip();
         return;
       }
 
       scan();
+      autoSkip();
     }
 
     function applyExternalSettings(value) {
@@ -710,6 +1423,25 @@ function createAppModule() {
 
       if (state.rate !== null) player.setRate(state.rate);
 
+      if (createInteractions) {
+        try {
+          interactions = createInteractions({
+            doc,
+            win,
+            site,
+            getVideo: () => player.scan(),
+            isEnabled,
+            getSettings: () => state.settings,
+            onVolumeChange: (value) => {
+              dock?.notify?.(`Volume ${Math.round(value * 100)}%`);
+            },
+          });
+          interactions.attach();
+        } catch {
+          interactions = null;
+        }
+      }
+
       win.addEventListener('keydown', handleKeyDown, true);
       intervalId = win.setInterval(tick, 1000);
 
@@ -756,6 +1488,13 @@ function createAppModule() {
       observer?.disconnect();
       unsubscribeSettings?.();
 
+      try {
+        interactions?.detach();
+      } catch {
+        // Detach is best-effort.
+      }
+      interactions = null;
+
       if (dock) {
         dock.destroy?.();
         dock = null;
@@ -782,6 +1521,10 @@ function createAppModule() {
       updateSettings,
       scan,
       handleKeyDown,
+      manualSkip,
+      seekBy,
+      autoSkip,
+      tickForTest: tick,
     };
   }
 
@@ -2085,6 +2828,20 @@ function createHostModule() {
     const apps = createAppModule();
     const docks = createDockModule();
     const videos = createVideoHostModule();
+    const household = createHouseholdModule();
+    const binge = createBingeModule();
+    const interactions = createInteractionsModule();
+
+    // Opt-in household-check helper: the flag is written by the app from
+    // settings; the patch only acts while it reads 'on'.
+    try {
+      household.install({
+        win,
+        isEnabled: () => doc?.documentElement?.dataset?.speedKeysHousehold === 'on',
+      });
+    } catch {
+      // The page keeps working if the patch cannot install.
+    }
 
     const settingsStore =
       storageKind === 'chrome'
@@ -2097,6 +2854,10 @@ function createHostModule() {
       initialRate: null,
     });
 
+    const bingeModule = binge;
+    const interactionsModule = interactions;
+    const videosModule = videos;
+
     const app = apps.createApp({
       site,
       settingsStore,
@@ -2105,6 +2866,19 @@ function createHostModule() {
       settings,
       keyboard,
       createDock: docks.createDock,
+      binge: bingeModule.createBinge({
+        site,
+        doc,
+        win,
+        getSettings: () => {
+          try {
+            return app?.getState().settings ?? null;
+          } catch {
+            return null;
+          }
+        },
+      }),
+      createInteractions: interactionsModule.createInteractions,
       loadRate: () => {
         try {
           const current = win.localStorage.getItem('speed-keys:rate');
