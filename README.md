@@ -12,9 +12,11 @@ A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change
 
 - **Compact pill, full dock** — the pill stays out of the way; click it for presets, a slider, fine steps, and reset.
 - **Keyboard first** — `+`, `=`, numpad `+`, `-`, `_`, numpad `-`, and `0` work without opening the dock.
-- **Real settings** — step size, show/hide the dock, start collapsed, and per-site on/off.
+- **Binge kit** — the dock clicks the site's own **Skip intro**, **Skip recap**, **Skip credits**, **Next episode**, and **"still watching"** confirm buttons for you, each with its own toggle.
+- **Player extras** — mouse-wheel volume and double-click fullscreen over the video.
+- **Real settings** — step size, show/hide the dock, start collapsed, per-site on/off, binge toggles, and player toggles.
 - **Four sites** — Netflix, Crunchyroll, Prime Video, YouTube.
-- **Extension popup** — current site and speed, presets, and a one-click site toggle.
+- **Extension popup** — current site and speed, presets, a one-click site toggle, and a **Skip intro** button.
 - **Options page** — synced preferences in the extension; localStorage in the userscript.
 - **Subtitles untouched** — the dock changes `video.playbackRate`; captions follow the player clock automatically.
 - **Pitch correction** — voices stay natural instead of chipmunk-like.
@@ -25,8 +27,25 @@ A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change
 | `+` / numpad `+` / `=` | Speed up by the configured step |
 | `-` / numpad `-` / `_` | Slow down by the configured step |
 | `0` | Reset to `1×` |
+| `S` | Click the site's Skip Intro button now |
+| `J` / `L` | Jump back / forward 10 seconds (Netflix, Crunchyroll, Prime Video) |
 
 Range: `0.25×` to `4×`.
+
+## Binge kit
+
+On a watch page, Speed Keys scans for the site's own skip buttons once per second and clicks them when their toggles are on (dock gear → **Binge**, or the extension options):
+
+- **Skip intro** (on by default), **Skip recap** (on), **Skip credits** (off), **Next episode** (off), and **Dismiss "still watching"** (on).
+- Only buttons the site itself renders are clicked — the script never sends network requests or fabricates playback events.
+- `S` skips the intro manually even when every binge toggle is off; the dock flashes **Intro skipped** (or **Nothing to skip**).
+- `J`/`L` seek ±10 seconds. YouTube is deliberately excluded so its native `J`/`L` shortcuts stay untouched.
+
+### Netflix household check (opt-in, off by default)
+
+Netflix sometimes blocks playback with a "streaming from another household" interstitial. Speed Keys Studio can patch the GraphQL responses that drive that interstitial — client-side, in your browser, only for `netflix.com/graphql` responses that carry the interstitial fields. Nothing is sent anywhere and no other traffic is touched.
+
+> **Unofficial workaround.** It changes how Netflix's web player behaves and may conflict with Netflix's terms of service. Use at your own risk; enable it in the dock's **Netflix** group or the extension options.
 
 ## Supported sites
 
@@ -98,6 +117,7 @@ src/extension/ popup and options page assets
 
 - `netflix-speed.user.js` — the userscript.
 - `netflix-speed-extension/content.js` — the MV3 content script.
+- `netflix-speed-extension/household-main.js` — the MAIN-world household patch.
 - `netflix-speed-extension/rate-core.js` and `settings-core.js` — shared logic for the popup/options.
 - `tests/harness/app.js` — the Playwright harness.
 
@@ -130,6 +150,7 @@ Generated files are committed so the userscript and unpacked extension work with
 
 ## Changelog
 
+- **2.1.0** — Binge kit: auto-skip intro/recap/credits, next episode, and "still watching" dismissal; `S` manual skip; `J`/`L` ±10s seek (not on YouTube); mouse-wheel volume; double-click fullscreen; dock settings groups; opt-in Netflix household-check bypass.
 - **2.0.0** — Speed Keys Studio: dock with presets/slider/settings, draggable pill, YouTube support, extension popup and options, synced settings, unit tests, Playwright E2E, CI.
 - **1.2.0** — Crunchyroll and Prime Video support, site-specific video detection, accent colours, shared rate storage.
 - **1.1.0** — Capture-phase keys at `document-start`, numpad support, physical `=` key, rate-change guard.
