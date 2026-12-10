@@ -74,3 +74,32 @@ test('clampPosition keeps the dock reachable with an 8px margin', () => {
 test('settings key is stable', () => {
   assert.equal(settings.SETTINGS_KEY, 'speed-keys:settings');
 });
+
+test('v2 payloads migrate to v3 with new defaults', () => {
+  const settings = createSettingsModule();
+  const migrated = settings.normalizeSettings({
+    step: 0.1, showDock: false, perSite: { netflix: false }, version: 2,
+  });
+  assert.equal(migrated.version, 3);
+  assert.deepEqual(migrated.binge, {
+    skipIntro: true, skipRecap: true, skipCredits: false,
+    nextEpisode: false, dismissStillWatching: true,
+  });
+  assert.deepEqual(migrated.interactions, { wheelVolume: true, doubleClickFullscreen: true });
+  assert.equal(migrated.householdBypass, false);
+  assert.equal(migrated.perSite.netflix, false);
+});
+
+test('binge and interaction patches keep sibling defaults', () => {
+  const settings = createSettingsModule();
+  const merged = settings.mergeSettings(settings.DEFAULT_SETTINGS, {
+    binge: { skipIntro: false },
+    interactions: { wheelVolume: false },
+    householdBypass: true,
+  });
+  assert.equal(merged.binge.skipIntro, false);
+  assert.equal(merged.binge.skipRecap, true);
+  assert.equal(merged.interactions.wheelVolume, false);
+  assert.equal(merged.interactions.doubleClickFullscreen, true);
+  assert.equal(merged.householdBypass, true);
+});

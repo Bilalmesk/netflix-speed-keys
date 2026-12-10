@@ -14,8 +14,20 @@ function createSettingsModule() {
       primevideo: true,
       youtube: true,
     }),
+    binge: Object.freeze({
+      skipIntro: true,
+      skipRecap: true,
+      skipCredits: false,
+      nextEpisode: false,
+      dismissStillWatching: true,
+    }),
+    interactions: Object.freeze({
+      wheelVolume: true,
+      doubleClickFullscreen: true,
+    }),
+    householdBypass: false,
     position: Object.freeze({ x: null, y: null }),
-    version: 2,
+    version: 3,
   });
 
   function normalizePosition(raw) {
@@ -38,6 +50,20 @@ function createSettingsModule() {
     return result;
   }
 
+  function normalizeGroup(raw, defaults) {
+    const result = { ...defaults };
+    if (!raw || typeof raw !== 'object') return result;
+
+    for (const [key, value] of Object.entries(raw)) {
+      if (key in defaults && typeof value === 'boolean') result[key] = value;
+    }
+
+    return result;
+  }
+
+  const normalizeBinge = (raw) => normalizeGroup(raw, DEFAULT_SETTINGS.binge);
+  const normalizeInteractions = (raw) => normalizeGroup(raw, DEFAULT_SETTINGS.interactions);
+
   function normalizeSettings(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const step = Number(source.step);
@@ -50,8 +76,14 @@ function createSettingsModule() {
           ? source.startCollapsed
           : DEFAULT_SETTINGS.startCollapsed,
       perSite: normalizePerSite(source.perSite),
+      binge: normalizeBinge(source.binge),
+      interactions: normalizeInteractions(source.interactions),
+      householdBypass:
+        typeof source.householdBypass === 'boolean'
+          ? source.householdBypass
+          : DEFAULT_SETTINGS.householdBypass,
       position: normalizePosition(source.position),
-      version: 2,
+      version: 3,
     };
   }
 
@@ -66,6 +98,20 @@ function createSettingsModule() {
         ...base.perSite,
         ...(changes.perSite && typeof changes.perSite === 'object' ? changes.perSite : {}),
       },
+      binge: {
+        ...base.binge,
+        ...(changes.binge && typeof changes.binge === 'object' ? changes.binge : {}),
+      },
+      interactions: {
+        ...base.interactions,
+        ...(changes.interactions && typeof changes.interactions === 'object'
+          ? changes.interactions
+          : {}),
+      },
+      householdBypass:
+        typeof changes.householdBypass === 'boolean'
+          ? changes.householdBypass
+          : base.householdBypass,
       position: Object.hasOwn(changes, 'position')
         ? { ...base.position, ...(changes.position || {}) }
         : base.position,
