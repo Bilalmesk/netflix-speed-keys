@@ -36,3 +36,12 @@ test('ignores modified keys and unrelated keys', () => {
   assert.equal(keyboard.mapKeyEvent({ key: '0', code: 'Digit0', altKey: true }), null);
   assert.equal(keyboard.mapKeyEvent({ key: 'a', code: 'KeyA' }), null);
 });
+
+test('S, J, L map to binge and seek actions', () => {
+  const keyboard = createKeyboardModule();
+  assert.equal(keyboard.mapKeyEvent({ key: 's', code: 'KeyS' }), 'skip');
+  assert.equal(keyboard.mapKeyEvent({ key: 'S', code: 'KeyS', shiftKey: true }), 'skip');
+  assert.equal(keyboard.mapKeyEvent({ key: 'j', code: 'KeyJ' }), 'seekBack');
+  assert.equal(keyboard.mapKeyEvent({ key: 'L', code: 'KeyL' }), 'seekFwd');
+  assert.equal(keyboard.mapKeyEvent({ key: 's', code: 'KeyS', ctrlKey: true }), null);
+});

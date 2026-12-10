@@ -38,6 +38,11 @@ function createKeyboardModule() {
     const isReset = (key === '0' || code === 'Numpad0') && !source.shiftKey;
     if (isReset) return 'reset';
 
+    const lowerKey = typeof key === 'string' ? key.toLowerCase() : '';
+    if (lowerKey === 's' || code === 'KeyS') return 'skip';
+    if (lowerKey === 'j' || code === 'KeyJ') return 'seekBack';
+    if (lowerKey === 'l' || code === 'KeyL') return 'seekFwd';
+
     return null;
   }
 
