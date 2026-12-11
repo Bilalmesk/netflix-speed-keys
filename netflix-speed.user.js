@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         BingeKit
-// @namespace    https://github.com/Bilalmesk/netflix-speed-keys
+// @name         Netflix Speed Keys
+// @namespace    https://github.com/local/netflix-speed-keys
 // @version      3.0.0
-// @description  Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
+// @description  BingeKit — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
 // @author       BingeKit
 // @match        https://www.netflix.com/*
 // @match        https://www.crunchyroll.com/*

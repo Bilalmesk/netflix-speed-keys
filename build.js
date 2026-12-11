@@ -25,11 +25,14 @@ const CORE_MODULES = [
   'src/host/shared.js',
 ];
 
+// Tampermonkey keys script identity on @name + @namespace. Both must stay at
+// their original values or every existing install is treated as a new script
+// (two docks, doubled keypresses) instead of updating in place.
 const USERSCRIPT_METADATA = `// ==UserScript==
-// @name         BingeKit
-// @namespace    https://github.com/Bilalmesk/netflix-speed-keys
+// @name         Netflix Speed Keys
+// @namespace    https://github.com/local/netflix-speed-keys
 // @version      ${VERSION}
-// @description  Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
+// @description  BingeKit — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
 // @author       BingeKit
 // @match        https://www.netflix.com/*
 // @match        https://www.crunchyroll.com/*

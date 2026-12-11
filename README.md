@@ -67,7 +67,7 @@ Prime Video intentionally ignores browse pages and the muted hero trailer. The k
 3. Select `netflix-speed.user.js`.
 4. Open a video on any supported site, click the player once, and press `+`.
 
-The userscript file keeps its technical name, `netflix-speed.user.js`, so Tampermonkey updates an existing install in place. Its display name is now **BingeKit**.
+The userscript keeps its original `@name`/`@namespace` (`Netflix Speed Keys`) so Tampermonkey updates an existing install in place; its header description and the in-page UI say **BingeKit**.
 
 > Import from the file, or paste from a plain text editor. A stray line such as `line 8` inside the `==UserScript==` header prevents Tampermonkey from running the script.
 
