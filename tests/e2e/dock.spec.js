@@ -156,7 +156,7 @@ test('settings persist and the step size changes keyboard increments', async ({ 
   const host = page.locator(HOST);
 
   await host.locator('.sk-pill-main').click();
-  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('[aria-label="BingeKit settings"]').click();
   await expect(host.locator('.sk-settings')).toBeVisible();
 
   await host.locator('.sk-settings select').selectOption('0.5');
@@ -214,7 +214,7 @@ test('dock controls expose accessible names and state', async ({ page }) => {
   await host.locator('.sk-pill-main').click();
   await expect(host.locator('.sk-pill-main')).toHaveAttribute('aria-expanded', 'true');
 
-  const settingsButton = host.locator('[aria-label="Speed Keys settings"]');
+  const settingsButton = host.locator('[aria-label="BingeKit settings"]');
   await settingsButton.click();
   await expect(settingsButton).toHaveAttribute('aria-expanded', 'true');
 });
@@ -223,7 +223,7 @@ test('hiding the dock keeps a transient readout available on key presses', async
   const host = page.locator(HOST);
 
   await host.locator('.sk-pill-main').click();
-  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('[aria-label="BingeKit settings"]').click();
   await host.locator('#sk-show-dock').uncheck();
   await host.locator('.sk-close-settings').click();
 
@@ -242,7 +242,7 @@ test('changing start collapsed keeps the settings panel usable', async ({ page }
   const host = page.locator(HOST);
 
   await host.locator('.sk-pill-main').click();
-  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('[aria-label="BingeKit settings"]').click();
 
   const startCollapsed = host.locator('#sk-start-collapsed');
   await expect(startCollapsed).toBeChecked();
@@ -262,7 +262,7 @@ test('the slider reaches common speeds with the 0.5 key step', async ({ page }) 
   const host = page.locator(HOST);
 
   await host.locator('.sk-pill-main').click();
-  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('[aria-label="BingeKit settings"]').click();
   await host.locator('.sk-settings select').selectOption('0.5');
   await expect(host.locator('input[type=range]')).toHaveAttribute('step', '0.05');
 
@@ -290,7 +290,7 @@ test('a disabled site keeps its saved speed off and can be re-enabled', async ({
   await expect.poll(() => videoRate(page)).toBe(1);
 
   await host.locator('.sk-pill-main').click();
-  await host.locator('[aria-label="Speed Keys settings"]').click();
+  await host.locator('[aria-label="BingeKit settings"]').click();
   await expect(host.locator('#sk-site-enabled')).not.toBeChecked();
 
   await host.locator('#sk-site-enabled').check();
@@ -326,4 +326,45 @@ test('start collapsed can be turned off', async ({ page }) => {
 
   await expect(page.locator(HOST)).toBeVisible();
   await expect(page.locator(`${HOST} .sk-panel`)).toBeVisible();
+});
+
+// --- v3 Netflix household reachability and branding ---
+
+test('Netflix pages without a video keep a reachable BingeKit pill', async ({ page }) => {
+  await page.goto('/?site=netflix&novideo');
+
+  const host = page.locator(HOST);
+  await expect(host).toBeVisible();
+  await expect(host.locator('.sk-title')).toContainText('BingeKit');
+  await expect(host.locator('.sk-title')).toContainText('Netflix');
+  await expect(host.locator('.sk-pill-rate')).toHaveText('Netflix');
+
+  await host.locator('.sk-pill-main').click();
+  await expect(host.locator('.sk-panel')).toBeVisible();
+  await expect(host.locator('.sk-rate')).toHaveText('—');
+  await expect(host.locator('.sk-hint')).toHaveText('Open a video to change speed.');
+  await expect(host.locator('input[type=range]')).toBeDisabled();
+  await expect(host.locator('.sk-preset').first()).toBeDisabled();
+});
+
+test('the household toggle is on the Netflix dock and persists synchronously', async ({ page }) => {
+  await page.goto('/?site=netflix&novideo');
+
+  const host = page.locator(HOST);
+  const household = host.locator('#sk-household-bypass');
+  await expect(host).toBeVisible();
+  await host.locator('.sk-pill-main').click();
+  await expect(household).not.toBeChecked();
+  await expect(host.locator('.sk-household-note')).toContainText('Unofficial');
+
+  await household.check();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
+    .toBe('1');
+  await expect.poll(() => storedSettings(page).then((s) => s.householdBypass)).toBe(true);
+
+  await household.uncheck();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
+    .toBe('0');
 });

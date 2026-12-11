@@ -26,6 +26,8 @@ function createAppModule() {
     now = () => Date.now(),
     binge = null,
     createInteractions = null,
+    onStateChange = null,
+    remote = null,
   }) {
     let dock = null;
     let started = false;
@@ -40,6 +42,7 @@ function createAppModule() {
       settings: settings.normalizeSettings(null),
       rate: null,
       active: false,
+      video: false,
     };
 
     function isEnabled() {
@@ -50,15 +53,26 @@ function createAppModule() {
       return JSON.stringify(a) === JSON.stringify(b);
     }
 
+    function householdOn() {
+      return site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true;
+    }
+
     function syncDock() {
       player.setEnabled?.(isEnabled());
 
+      const on = householdOn();
       const flag = doc?.documentElement?.dataset;
       if (flag) {
-        flag.speedKeysHousehold =
-          site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true
-            ? 'on'
-            : 'off';
+        flag.speedKeysHousehold = on ? 'on' : 'off';
+      }
+
+      // Netflix removes the household check from ordinary /browse pages before
+      // the async settings load resolves. Mirroring the flag synchronously gives
+      // the page-side hook a chance to see the preference on the very first request.
+      try {
+        win?.localStorage?.setItem?.('speed-keys:household', on ? '1' : '0');
+      } catch {
+        // Storage can be blocked; the dataset flag still covers watch pages.
       }
 
       if (!dock) return;
@@ -67,25 +81,57 @@ function createAppModule() {
       dock.update(state.rate ?? rate.DEFAULT_RATE);
     }
 
+    function publishState() {
+      if (typeof onStateChange !== 'function') return;
+      try {
+        onStateChange(getState());
+      } catch {
+        // Host listeners must not break the player loop.
+      }
+    }
+
+    function skippableKinds() {
+      if (!binge) return [];
+      if (typeof binge.availableKinds === 'function') return binge.availableKinds();
+      return Array.isArray(site?.binge) ? [...site.binge] : [];
+    }
+
+    function remoteActive() {
+      return remote?.hasPlayer?.() === true;
+    }
+
     function setRate(value, source = 'api') {
       if (!isEnabled()) return null;
 
       const next = rate.clampRate(value);
       state.rate = next;
       player.setRate(next);
+
+      if (remoteActive()) {
+        // The player lives in a cross-origin frame; the rate command is
+        // fire-and-forget so the UI never waits on a postMessage round trip.
+        remote.setRate(next);
+      }
       saveRate(next);
 
       if (dock) {
         dock.update(next);
         if (source === 'key') dock.flash();
       }
+      publishState();
 
       return next;
     }
 
+    function currentRate() {
+      if (state.rate !== null) return state.rate;
+      const remoteState = remoteActive() ? remote.state?.() : null;
+      if (remoteState && Number.isFinite(remoteState.rate)) return remoteState.rate;
+      return rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
+    }
+
     function changeRate(direction) {
-      const current = state.rate ?? rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
-      return setRate(rate.stepRate(current, direction, state.settings.step), 'key');
+      return setRate(rate.stepRate(currentRate(), direction, state.settings.step), 'key');
     }
 
     function handleKeyDown(event) {
@@ -98,7 +144,7 @@ function createAppModule() {
       if (!action) return;
 
       if (action === 'skip') {
-        if (!player.scan()) return;
+        if (!hasPlayback()) return;
         const result = manualSkip();
         if (result) {
           event.preventDefault();
@@ -109,7 +155,7 @@ function createAppModule() {
 
       if (action === 'seekBack' || action === 'seekFwd') {
         if (site?.id === 'youtube') return;
-        if (!player.scan()) return;
+        if (!hasPlayback()) return;
 
         const direction = action === 'seekFwd' ? 1 : -1;
         if (!seekBy(direction * SEEK_SECONDS)) return;
@@ -119,7 +165,7 @@ function createAppModule() {
         return;
       }
 
-      if (!player.scan()) return;
+      if (!hasPlayback()) return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -132,9 +178,32 @@ function createAppModule() {
       changeRate(action === 'plus' ? 1 : -1);
     }
 
+    function hasPlayback() {
+      if (remoteActive()) return remote.state?.()?.active === true;
+      return Boolean(player.scan());
+    }
+
+    function remoteSkipResult(response) {
+      if (!response?.ok || !response.result) return null;
+      announceSkip(response.result);
+      publishState();
+      return response.result;
+    }
+
+    function remoteSkippable() {
+      return remoteActive() ? remote.state?.()?.skippable ?? null : null;
+    }
+
     function manualSkip() {
       if (!started || !isEnabled() || !binge) return null;
-      if (!player.scan()) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        const skippable = remoteSkippable();
+        if (!skippable) return null;
+        remote.skip('manual', [skippable.kind]).then(remoteSkipResult);
+        return skippable;
+      }
 
       const result = binge.scan({ manual: true });
       if (!result) return null;
@@ -145,9 +214,31 @@ function createAppModule() {
       return result;
     }
 
+    const AUTO_SETTING_BY_KIND = {
+      intro: 'skipIntro',
+      recap: 'skipRecap',
+      credits: 'skipCredits',
+      next: 'nextEpisode',
+      stillWatching: 'dismissStillWatching',
+    };
+
+    function autoSkipRemote() {
+      const skippable = remoteSkippable();
+      if (!skippable) return null;
+      if (state.settings.binge?.[AUTO_SETTING_BY_KIND[skippable.kind]] !== true) return null;
+
+      remote.skip('auto').then(remoteSkipResult);
+      return skippable;
+    }
+
     function seekBy(seconds) {
       if (!started || !isEnabled()) return false;
       if (!Number.isFinite(seconds) || seconds === 0) return false;
+
+      if (remoteActive()) {
+        remote.seek(seconds);
+        return true;
+      }
 
       const video = player.scan();
       if (!video) return false;
@@ -171,7 +262,13 @@ function createAppModule() {
 
     function autoSkip() {
       if (!started || !isEnabled() || !binge) return null;
-      if (!player.scan()) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        const result = autoSkipRemote();
+        if (result) dock?.notify?.(KIND_MESSAGES[result.kind] ?? result.label);
+        return result;
+      }
 
       const result = binge.scan({ manual: false });
       if (!result) return null;
@@ -180,14 +277,63 @@ function createAppModule() {
       return result;
     }
 
+    function announceSkip(result) {
+      const message = KIND_MESSAGES[result.kind] ?? result.label;
+      dock?.notify?.(message);
+      dock?.announce?.(message);
+    }
+
+    function clickKinds(kinds) {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        remote.skip('manual', kinds).then(remoteSkipResult);
+        return null;
+      }
+
+      const result = binge.scan({ kinds });
+      if (!result) return null;
+
+      announceSkip(result);
+      publishState();
+      return result;
+    }
+
+    // Popup one-tap action: the popup asks for the visible action name first,
+    // then clicks exactly that kind instead of guessing from settings.
+    function skipKind(kind) {
+      return clickKinds(kind ? [kind] : skippableKinds());
+    }
+
+    // Clicks whichever skip action is currently visible, regardless of the
+    // automatic toggles. Used by the popup's live action label.
+    function skipVisible() {
+      return clickKinds(skippableKinds());
+    }
+
     function scan() {
       if (!started) return null;
 
       const video = player.scan();
-      state.active = Boolean(video);
+      const remoteState = remoteActive() ? remote.state?.() : null;
+      if (remoteState && Number.isFinite(remoteState.rate)) {
+        // Mirror the frame's real rate. In remote mode no local <video> exists
+        // to read, and the frame can change rate on its own (native controls,
+        // episode changes), so a saved-rate-only view would drift.
+        const changed = state.rate !== null && state.rate !== remoteState.rate;
+        state.rate = remoteState.rate;
+        if (changed && dock) dock.update(state.rate);
+      }
 
-      if (dock) dock.setActive(state.active);
-      return video;
+      state.active = Boolean(video) || remoteState?.active === true;
+      state.video = state.active;
+
+      if (dock) {
+        dock.setVideo?.(state.video);
+        dock.setActive(state.active);
+      }
+      return video ?? (remoteState?.active ? remoteState : null);
     }
 
     function queueScan() {
@@ -207,11 +353,13 @@ function createAppModule() {
         lastPath = path;
         scan();
         autoSkip();
+        publishState();
         return;
       }
 
       scan();
       autoSkip();
+      publishState();
     }
 
     function applyExternalSettings(value) {
@@ -221,15 +369,18 @@ function createAppModule() {
       state.settings = next;
       syncDock();
       scan();
+      publishState();
     }
 
     async function updateSettings(patch, { persist = true } = {}) {
       state.settings = settings.mergeSettings(state.settings, patch);
       syncDock();
+      publishState();
 
       if (persist) await settingsStore.set(state.settings);
 
       scan();
+      publishState();
       return state.settings;
     }
 
@@ -270,7 +421,10 @@ function createAppModule() {
       createDockInstance();
       syncDock();
 
-      if (state.rate !== null) player.setRate(state.rate);
+      if (state.rate !== null) {
+        player.setRate(state.rate);
+        if (remoteActive()) remote.setRate(state.rate);
+      }
 
       if (createInteractions) {
         try {
@@ -327,6 +481,7 @@ function createAppModule() {
       unsubscribeSettings = settingsStore.subscribe(applyExternalSettings);
       started = true;
       scan();
+      publishState();
     }
 
     function stop() {
@@ -353,11 +508,22 @@ function createAppModule() {
     }
 
     function getState() {
+      let skippable = remoteSkippable();
+      if (!skippable && started && isEnabled() && binge && typeof binge.peek === 'function') {
+        try {
+          skippable = binge.peek({ kinds: skippableKinds() });
+        } catch {
+          skippable = null;
+        }
+      }
+
       return {
         settings: state.settings,
         rate: state.rate,
         active: state.active,
+        video: state.video,
         enabled: isEnabled(),
+        skippable,
       };
     }
 
@@ -373,6 +539,8 @@ function createAppModule() {
       manualSkip,
       seekBy,
       autoSkip,
+      skipVisible,
+      skipKind,
       tickForTest: tick,
     };
   }

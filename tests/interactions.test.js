@@ -14,8 +14,12 @@ function fakeEvent(target, overrides = {}) {
     clientX: overrides.clientX ?? 10,
     clientY: overrides.clientY ?? 10,
     defaultPrevented: false,
+    propagationStopped: false,
     preventDefault() {
       this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.propagationStopped = true;
     },
   };
 }
@@ -186,6 +190,39 @@ test('double-click enters fullscreen on the player container', async () => {
 
   assert.equal(container.requests, 1);
   assert.equal(event.defaultPrevented, true);
+  assert.equal(event.propagationStopped, true, 'native double-click handlers should not also fire');
+});
+
+test('double-click on player controls is left alone', () => {
+  const { doc, container, video, interactions } = setup();
+  interactions.attach();
+
+  const control = { tagName: 'BUTTON' };
+  const event = fakeEvent({
+    __isVideo: true,
+    closest: (selector) => (selector.includes('button') ? control : null),
+  });
+  event.target = {
+    __isVideo: true,
+    closest: (selector) => (selector.includes('button') ? control : null),
+  };
+
+  dblclickHandler(doc)(event);
+
+  assert.equal(container.requests, 0);
+  assert.equal(event.defaultPrevented, false);
+  void video;
+});
+
+test('Netflix and YouTube pick up the new interaction capabilities', () => {
+  const netflix = setup({ site: sites.SITES.netflix });
+  netflix.interactions.attach();
+  assert.equal((netflix.doc.listeners.get('dblclick:true') ?? new Set()).size, 1);
+
+  const youtube = setup({ site: sites.SITES.youtube });
+  youtube.interactions.attach();
+  assert.equal((youtube.doc.listeners.get('wheel:false') ?? new Set()).size, 1);
+  assert.equal((youtube.doc.listeners.get('dblclick:true') ?? new Set()).size, 0);
 });
 
 test('double-click exits fullscreen when one is active', () => {
@@ -228,7 +265,9 @@ test('detach removes the listeners', () => {
 });
 
 test('sites without wheel support never register handlers', () => {
-  const { doc, interactions } = setup({ site: sites.SITES.youtube });
+  const { doc, interactions } = setup({
+    site: { id: 'custom', label: 'Custom', accent: '#000', interactions: {} },
+  });
   interactions.attach();
 
   assert.equal((doc.listeners.get('wheel:false') ?? new Set()).size, 0);

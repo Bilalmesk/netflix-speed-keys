@@ -1,8 +1,8 @@
 {
-  "name": "speed-keys-studio",
-  "version": "2.1.0",
+  "name": "bingekit",
+  "version": "3.0.0",
   "private": true,
-  "description": "A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube.",
+  "description": "Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",

@@ -91,7 +91,7 @@ function createSettingsModule() {
     }),
     householdBypass: false,
     position: Object.freeze({ x: null, y: null }),
-    version: 3,
+    version: 4,
   });
 
   function normalizePosition(raw) {
@@ -147,7 +147,7 @@ function createSettingsModule() {
           ? source.householdBypass
           : DEFAULT_SETTINGS.householdBypass,
       position: normalizePosition(source.position),
-      version: 3,
+      version: 4,
     };
   }
 
@@ -307,7 +307,10 @@ function createSitesModule() {
       isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
       playerContainer: '.watch-video',
       binge: Object.freeze(['intro', 'recap', 'next', 'stillWatching']),
-      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
+      household: true,
+      skipSelector:
+        'button, [role="button"], [data-uia*="skip" i], [data-uia*="next-episode" i], [aria-label*="episode" i]',
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     crunchyroll: Object.freeze({
       id: 'crunchyroll',
@@ -315,9 +318,11 @@ function createSitesModule() {
       accent: '#f47521',
       onAccent: '#111318',
       videoStrategy: 'largest',
-      isWatchPath: (path) => /\/watch\//.test(path),
+      isWatchPath: (path) => /\/watch\//.test(path) || /vilos/i.test(path),
       playerContainer: '#vilos-player',
       binge: Object.freeze(['intro', 'credits', 'next']),
+      skipSelector:
+        'button, [role="button"], a, #skip_button, [data-testid*="skip" i], [class*="skip" i], [id*="skip" i], [aria-label*="skip" i]',
       interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     primevideo: Object.freeze({
@@ -329,6 +334,8 @@ function createSitesModule() {
       isWatchPath: () => true,
       playerContainer: '#dv-web-player',
       binge: Object.freeze(['intro', 'recap', 'credits', 'next', 'stillWatching']),
+      skipSelector:
+        'button, [role="button"], .atvwebplayersdk-skipelement-button, .skipelement-button, .atvwebplayersdk-nextupcard-button, [class*="skipelement" i]',
       interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     youtube: Object.freeze({
@@ -340,7 +347,7 @@ function createSitesModule() {
       isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
       playerContainer: '#movie_player',
       binge: Object.freeze([]),
-      interactions: Object.freeze({ wheelVolume: false, doubleClickFullscreen: false }),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
     }),
   });
 
@@ -371,7 +378,13 @@ function createSitesModule() {
     return null;
   }
 
-  return { SITES, detectSite };
+  // The Vilos player runs on static.crunchyroll.com, a different origin from
+  // the watch page. Only that exact host is trusted to host the player.
+  function isPlayerFrameHost(hostname) {
+    return String(hostname || '').toLowerCase() === 'static.crunchyroll.com';
+  }
+
+  return { SITES, detectSite, isPlayerFrameHost };
 }
 
 
@@ -676,6 +689,26 @@ function createHouseholdModule() {
     return patched;
   }
 
+  const HOUSEHOLD_MIRROR_KEY = 'speed-keys:household';
+
+  // Read the opt-in flag from the page-side hooks. The dataset is set by the
+  // content script once settings load; the localStorage mirror is written on
+  // the previous page too, so the very first Netflix GraphQL request of a new
+  // page can already see the preference.
+  function readHouseholdFlag({ doc, storage } = {}) {
+    try {
+      if (doc?.documentElement?.dataset?.speedKeysHousehold === 'on') return true;
+    } catch {
+      // Fall through to storage.
+    }
+
+    try {
+      return storage?.getItem?.(HOUSEHOLD_MIRROR_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
   function install({ win, doc, isEnabled } = {}) {
     void doc;
 
@@ -795,7 +828,14 @@ function createHouseholdModule() {
     return { installed: true, fetch: fetchPatched, xhr: xhrPatched };
   }
 
-  return { HOUSEHOLD_FIELDS, isNetflixGraphQL, transformHouseholdPayload, install };
+  return {
+    HOUSEHOLD_FIELDS,
+    HOUSEHOLD_MIRROR_KEY,
+    isNetflixGraphQL,
+    transformHouseholdPayload,
+    readHouseholdFlag,
+    install,
+  };
 }
 
 
@@ -819,36 +859,160 @@ function createBingeModule() {
     stillWatching: 'dismissStillWatching',
   });
 
+  // Interactive controls plus narrowly scoped hooks the streaming sites use
+  // for their skip buttons. Per-site selectors from sites.js are tried first.
+  const DEFAULT_SELECTOR = [
+    'button',
+    '[role="button"]',
+    'a[role="button"]',
+    'input[type="button"]',
+    'input[type="submit"]',
+    '[aria-label*="skip" i]',
+    '[aria-label*="episode" i]',
+    '[data-uia*="skip" i]',
+    '[data-uia*="next-episode" i]',
+    '[data-testid*="skip" i]',
+    '[data-testid*="next" i]',
+    '[id*="skip" i]',
+    '[class*="skip" i]',
+    '[class*="nextup" i]',
+  ].join(', ');
+
   // Ordered: earlier entries win when several buttons are visible at once.
+  // Matching covers the UI languages of the supported services, including the
+  // localized French Prime Video / Netflix labels. Word gaps accept spaces,
+  // hyphens, underscores, and no separator at all so data hooks such as
+  // `skipIntro` and `skip-intro` match too.
   const PATTERNS = Object.freeze({
-    intro: Object.freeze([/\bskip\s+intro\b/i, /\bskip\s+opening\b/i, /\bintro\b/i]),
-    recap: Object.freeze([/\bskip\s+recap\b/i, /\bskip\s+summary\b/i, /\brecap\b/i]),
+    intro: Object.freeze([
+      /\bskip[\s_-]*(?:the[\s_-]*)?intro\b/i,
+      /\bskip[\s_-]*opening\b/i,
+      /\bintro\b/i,
+      /\bopening\b/i,
+      /\bpasser[\s_-]*(?:l['’]|la[\s_-]+|le[\s_-]+)?intro\b/i,
+      /\bsaltar[\s_-]*(?:la[\s_-]+|el[\s_-]+)?intro\b/i,
+      /\bsaltar[\s_-]*(?:la[\s_-]+)?introducci[óo]n\b/i,
+      /\bintro[\s_-]*[üu]berspringen\b/i,
+      /[üu]berspringen[\s_-]*intro\b/i,
+      /\bvorspann[\s_-]*[üu]berspringen\b/i,
+      /\bpular[\s_-]*(?:a[\s_-]+)?(?:intro|introdu[çc][ãa]o)\b/i,
+      /\bsalta[\s_-]*(?:l['’])?intro\b/i,
+      /イントロ.*スキップ/,
+      /スキップ.*イントロ/,
+      /인트로.*건너뛰기/,
+      /跳过.*(?:片头|开场)/,
+    ]),
+    recap: Object.freeze([
+      /\bskip[\s_-]*recap\b/i,
+      /\bskip[\s_-]*summary\b/i,
+      /\bskip[\s_-]*(?:the[\s_-]+)?previously\b/i,
+      /\brecap\b/i,
+      /\bpasser[\s_-]*(?:le[\s_-]+)?r[ée]sum[ée]/i,
+      /\bpasser[\s_-]*(?:le[\s_-]+)?r[ée]capitulatif\b/i,
+      /\bsaltar[\s_-]*(?:el[\s_-]+|la[\s_-]+)?resumen\b/i,
+      /\bsaltar[\s_-]*(?:el[\s_-]+)?recapitulaci[óo]n\b/i,
+      /\bzusammenfassung[\s_-]*[üu]berspringen\b/i,
+      /\br[üu]ckblick[\s_-]*[üu]berspringen\b/i,
+      /\bpular[\s_-]*(?:o[\s_-]+|a[\s_-]+)?resumo\b/i,
+      /\bpular[\s_-]*(?:a[\s_-]+)?recapitula[çc][ãa]o\b/i,
+      /\bsalta[\s_-]*(?:il[\s_-]+|lo[\s_-]+)?riepilogo\b/i,
+      /\bsalta[\s_-]*(?:il[\s_-]+)?riassunto\b/i,
+      /あらすじ.*スキップ/,
+      /スキップ.*あらすじ/,
+      /요약.*건너뛰기/,
+      /跳过.*(?:回顾|前情提要)/,
+    ]),
     credits: Object.freeze([
-      /\bskip\s+credits?\b/i,
-      /\bskip\s+(?:outro|ending)\b/i,
-      /\bskip\s+intro\s*&\s*credits?\b/i,
+      /\bskip[\s_-]*credits?\b/i,
+      /\bskip[\s_-]*(?:outro|ending)\b/i,
+      /\bskip[\s_-]*intro[\s_-]*&?[\s_-]*credits?\b/i,
+      /\bpasser[\s_-]*(?:les[\s_-]+)?cr[ée]dits\b/i,
+      /\bpasser[\s_-]*(?:le[\s_-]+)?g[ée]n[ée]rique[\s_-]*de[\s_-]*fin\b/i,
+      /\bpasser[\s_-]*(?:la[\s_-]+)?fin\b/i,
+      /\bsaltar[\s_-]*(?:los[\s_-]+|las[\s_-]+)?cr[ée]ditos\b/i,
+      /\bsaltar[\s_-]*(?:el[\s_-]+)?final\b/i,
+      /\babspann[\s_-]*[üu]berspringen\b/i,
+      /\bcredits[\s_-]*[üu]berspringen\b/i,
+      /\bpular[\s_-]*(?:os[\s_-]+|as[\s_-]+)?cr[ée]ditos\b/i,
+      /\bsalta[\s_-]*(?:i[\s_-]+)?titoli[\s_-]*di[\s_-]*coda\b/i,
+      /\bsalta[\s_-]*(?:i[\s_-]+)?crediti\b/i,
+      /クレジット.*スキップ/,
+      /エンディング.*スキップ/,
+      /크레딧.*건너뛰기/,
+      /跳过.*(?:片尾|演职员表)/,
     ]),
     next: Object.freeze([
-      /\bnext\s+episode\b/i,
-      /\bnext\s+ep(?:isode)?\b/i,
-      /\bautoplay\s+next\b/i,
+      /\bnext[\s_-]*episode\b/i,
+      /\bnext[\s_-]*ep\b/i,
+      /\bautoplay[\s_-]*next\b/i,
+      /\bup[\s_-]*next\b/i,
+      /[ée]pisode[\s_-]*suivant\b/i,
+      /\bprochain[\s_-]*[ée]pisode\b/i,
+      /\bsiguiente[\s_-]*episodio\b/i,
+      /\bpr[óo]ximo[\s_-]*episodio\b/i,
+      /\bn[äa]chste[\s_-]*(?:folge|episode)\b/i,
+      /\bpr[óo]ximo[\s_-]*epis[óo]dio\b/i,
+      /\bepis[óo]dio[\s_-]*seguinte\b/i,
+      /\bepisodio[\s_-]*successivo\b/i,
+      /\bprossimo[\s_-]*episodio\b/i,
+      /次の(?:エピソード|話)/,
+      /다음[\s_-]*(?:에피소드|화)/,
+      /下一[集话]/,
     ]),
     stillWatching: Object.freeze([
-      /\bstill\s+watching\b/i,
-      /\bcontinue\s+watching\b/i,
-      /\bkeep\s+watching\b/i,
+      /\bstill[\s_-]*watching\b/i,
+      /\bcontinue[\s_-]*watching\b/i,
+      /\bkeep[\s_-]*watching\b/i,
+      /\bare[\s_-]*you[\s_-]*(?:still|there)\b/i,
+      /\btoujours[\s_-]*(?:l[àa]|en[\s_-]*lecture)/i,
+      /\bcontinuer[\s_-]*[àa][\s_-]*regarder\b/i,
+      /\bvous[\s_-]*[êe]tes[\s_-]*toujours[\s_-]*l[àa]/i,
+      /\bsigues[\s_-]*ah[íi]/i,
+      /\bseguir[\s_-]*viendo\b/i,
+      /\bcontinuar[\s_-]*viendo\b/i,
+      /\bbist[\s_-]*du[\s_-]*noch[\s_-]*da\b/i,
+      /\bweiterschauen\b/i,
+      /\bauch[\s_-]*noch[\s_-]*da\b/i,
+      /\bainda[\s_-]*est[áa][\s_-]*assistindo\b/i,
+      /\bcontinuar[\s_-]*(?:assistindo|a[\s_-]*assistir)\b/i,
+      /\bsei[\s_-]*ancora[\s_-]*l[ìi]/i,
+      /\bcontinua[\s_-]*a[\s_-]*guardare\b/i,
+      /まだ.*(?:視聴|見).*ますか/,
+      /視聴.*続ける/,
+      /아직.*(?:보고|시청).*있나요/,
+      /계속.*(?:시청|보기)/,
+      /还在.*观看/,
+      /继续.*观看/,
     ]),
   });
 
   // Buttons that must never be clicked even when they textually match.
   const DENY_PATTERNS = Object.freeze([
-    /\bskip\s+navigation\b/i,
-    /\bskip\s+to\s+(?:main\s+)?content\b/i,
-    /\bskip\s+ad(?:vertisement)?s?\b/i,
-    /\bskip\s+link\b/i,
-    /\bskip\s+sign\s*in\b/i,
-    /\bskip\s+login\b/i,
-    /\bskip\s+survey\b/i,
+    /\bskip[\s_-]*navigation\b/i,
+    /\bskip[\s_-]*to[\s_-]*(?:main[\s_-]*)?content\b/i,
+    /\bskip[\s_-]*ad(?:vertisement)?s?\b/i,
+    /\bskip[\s_-]*link\b/i,
+    /\bskip[\s_-]*sign[\s_-]*in\b/i,
+    /\bskip[\s_-]*login\b/i,
+    /\bskip[\s_-]*survey\b/i,
+    /\bpasser[\s_-]*la[\s_-]*navigation\b/i,
+    /\baller[\s_-]*au[\s_-]*contenu\b/i,
+    /\bsaltar[\s_-]*(?:la[\s_-]*)?navegaci[óo]n\b/i,
+    /\bsaltar[\s_-]*al[\s_-]*contenido\b/i,
+    /\bzum[\s_-]*inhalt[\s_-]*springen\b/i,
+    /\bpular[\s_-]*(?:para[\s_-]*)?o[\s_-]*conte[úu]do\b/i,
+    /\bvai[\s_-]*al[\s_-]*contenuto\b/i,
+    /\bskip[\s_-]*(?:l['’])?annonce\b/i,
+    /\bpasser[\s_-]*la[\s_-]*publicit[ée]\b/i,
+    /\bsaltar[\s_-]*(?:el[\s_-]*)?anuncio\b/i,
+    /\banzeige[\s_-]*[üu]berspringen\b/i,
+    /\bpular[\s_-]*(?:o[\s_-]*)?an[úu]ncio\b/i,
+    /広告.*スキップ/,
+    /コンテンツへスキップ/,
+    /광고.*건너뛰기/,
+    /본문으로.*건너뛰기/,
+    /跳过.*广告/,
+    /跳至.*主要内容/,
   ]);
 
   const MANUAL_KINDS = Object.freeze(['intro', 'recap']);
@@ -866,7 +1030,11 @@ function createBingeModule() {
     if (typeof win?.getComputedStyle === 'function') {
       try {
         const style = win.getComputedStyle(element);
-        if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
+        if (!style) return true;
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        // Skip controls often fade in; a control at opacity 0 is not clickable
+        // yet and clicking it would burn the one-shot WeakSet entry too early.
+        if (style.opacity !== undefined && Number(style.opacity) === 0) return false;
       } catch {
         // Keep going; the rect check already passed.
       }
@@ -881,8 +1049,36 @@ function createBingeModule() {
       element.getAttribute?.('aria-label') || '',
       element.getAttribute?.('title') || '',
       element.getAttribute?.('data-uia') || '',
+      element.getAttribute?.('data-testid') || '',
+      element.getAttribute?.('id') || '',
+      element.getAttribute?.('class') || '',
     ];
     return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function collectCandidates(doc, site) {
+    const candidates = [];
+    const seen = new Set();
+    const selectors = [site?.skipSelector, DEFAULT_SELECTOR].filter(
+      (selector) => typeof selector === 'string' && selector.trim() !== '',
+    );
+
+    for (const selector of selectors) {
+      let found;
+      try {
+        found = doc.querySelectorAll(selector);
+      } catch {
+        continue;
+      }
+
+      for (const element of found) {
+        if (!element || seen.has(element)) continue;
+        seen.add(element);
+        candidates.push(element);
+      }
+    }
+
+    return candidates;
   }
 
   function isDenied(text) {
@@ -899,12 +1095,8 @@ function createBingeModule() {
 
     if (!wanted.length) return null;
 
-    let candidates;
-    try {
-      candidates = doc.querySelectorAll('button, [role="button"]');
-    } catch {
-      return null;
-    }
+    const candidates = collectCandidates(doc, site);
+    if (!candidates.length) return null;
 
     for (const kind of wanted) {
       const patterns = PATTERNS[kind];
@@ -939,14 +1131,20 @@ function createBingeModule() {
       return Array.isArray(site?.binge) && site.binge.includes(kind);
     }
 
-    function scan({ manual = false } = {}) {
+    function availableKinds() {
+      return ACTION_ORDER.filter((kind) => isAvailable(kind));
+    }
+
+    function scan({ manual = false, kinds: explicitKinds } = {}) {
       if (!site || !doc) return null;
 
       const settings = getSettings?.() ?? {};
       const bingeSettings = settings.binge ?? {};
 
       let kinds;
-      if (manual) {
+      if (Array.isArray(explicitKinds) && explicitKinds.length) {
+        kinds = explicitKinds;
+      } else if (manual) {
         kinds = MANUAL_KINDS;
       } else {
         kinds = ACTION_ORDER.filter((kind) => bingeSettings[SETTING_BY_KIND[kind]] === true);
@@ -972,7 +1170,20 @@ function createBingeModule() {
       return { kind: action.kind, label: action.label };
     }
 
-    return { scan, isAvailable };
+    // Reports the currently visible skip action without clicking it. The popup
+    // uses this to label its one-tap action; the tick loop uses it opportunistically.
+    function peek({ kinds: explicitKinds } = {}) {
+      if (!site || !doc) return null;
+
+      const kinds =
+        Array.isArray(explicitKinds) && explicitKinds.length ? explicitKinds : availableKinds();
+
+      const action = findAction({ doc, site, kinds, clicked, win });
+      if (!action) return null;
+      return { kind: action.kind, label: action.label };
+    }
+
+    return { scan, peek, isAvailable, availableKinds };
   }
 
   return { ACTION_ORDER, SETTING_BY_KIND, findAction, createBinge };
@@ -1086,11 +1297,27 @@ function createInteractionsModule() {
       }
     }
 
+    function isInteractiveTarget(target) {
+      if (!target || typeof target.closest !== 'function') return false;
+      try {
+        return Boolean(
+          target.closest(
+            'button, a, input, select, textarea, [role="button"], [role="link"], [contenteditable="true"]',
+          ),
+        );
+      } catch {
+        return false;
+      }
+    }
+
     function handleDblClick(event) {
       try {
         if (!isEnabled?.()) return;
         if (!fullscreenEnabled()) return;
         if (event.defaultPrevented) return;
+        // Player controls own their double-clicks; hijacking them would break
+        // the site's own buttons and skip controls.
+        if (isInteractiveTarget(event.target)) return;
 
         const video = getVideo?.();
         if (!video) return;
@@ -1100,6 +1327,7 @@ function createInteractionsModule() {
 
         const active = doc.fullscreenElement || doc.webkitFullscreenElement;
         event.preventDefault();
+        event.stopPropagation?.();
 
         if (active) {
           doc.exitFullscreen?.();
@@ -1150,6 +1378,185 @@ function createInteractionsModule() {
 
 'use strict';
 
+// Cross-origin player bridge. Crunchyroll's Vilos player runs on
+// static.crunchyroll.com, so the top page cannot touch its <video> directly.
+// The player frame publishes compact state snapshots to its parent and accepts
+// a small, fixed command vocabulary; the parent validates the frame before
+// trusting anything it sends.
+
+function createFrameBridgeModule() {
+  const CHANNEL = 'bingekit:player';
+
+  function createHostBridge({
+    win,
+    isTrustedFrame,
+    now = () => Date.now(),
+    staleAfter = 2500,
+    timeout = 1500,
+  } = {}) {
+    let started = false;
+    let player = null;
+    let pending = new Map();
+    let nextId = 1;
+
+    function isStale() {
+      return !player || now() - player.at > staleAfter;
+    }
+
+    function handleState(event) {
+      if (typeof isTrustedFrame === 'function' && !isTrustedFrame(event)) return;
+      player = {
+        source: event.source,
+        origin: event.origin || '*',
+        state: event.data.state ?? null,
+        at: now(),
+      };
+    }
+
+    function handleResponse(message) {
+      const entry = pending.get(message.id);
+      if (!entry) return;
+      pending.delete(message.id);
+      entry.resolve({
+        ok: message.ok === true,
+        result: message.result,
+        error: typeof message.error === 'string' ? message.error : '',
+      });
+    }
+
+    function onMessage(event) {
+      const data = event?.data;
+      if (!data || data.channel !== CHANNEL) return;
+
+      if (data.type === 'state') {
+        handleState(event);
+      } else if (data.type === 'response') {
+        handleResponse(data);
+      }
+    }
+
+    function start() {
+      if (started) return;
+      started = true;
+      win?.addEventListener?.('message', onMessage);
+    }
+
+    function stop() {
+      if (!started) return;
+      started = false;
+      win?.removeEventListener?.('message', onMessage);
+      for (const entry of pending.values()) {
+        entry.resolve({ ok: false, result: null, error: 'stopped' });
+      }
+      pending = new Map();
+    }
+
+    function hasPlayer() {
+      return !isStale();
+    }
+
+    function getState() {
+      return isStale() ? null : player.state;
+    }
+
+    function send(command, payload) {
+      if (isStale() || !player?.source) return null;
+
+      const id = nextId;
+      nextId += 1;
+      const target = player;
+
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pending.delete(id);
+          resolve({ ok: false, result: null, error: 'timeout' });
+        }, timeout);
+
+        pending.set(id, {
+          resolve: (response) => {
+            clearTimeout(timer);
+            resolve(response);
+          },
+        });
+
+        try {
+          target.source.postMessage(
+            { channel: CHANNEL, type: 'command', id, command, payload },
+            target.origin || '*',
+          );
+        } catch {
+          clearTimeout(timer);
+          pending.delete(id);
+          resolve({ ok: false, result: null, error: 'post failed' });
+        }
+      });
+    }
+
+    return { start, stop, hasPlayer, getState, send };
+  }
+
+  function createPlayerBridge({ win, getState, runCommand, now = () => Date.now() } = {}) {
+    let started = false;
+
+    function publish() {
+      const state = typeof getState === 'function' ? getState() : null;
+      const parent = win?.parent;
+      if (!parent || parent === win) return;
+      try {
+        parent.postMessage({ channel: CHANNEL, type: 'state', state, at: now() }, '*');
+      } catch {
+        // Posting is best-effort; the next tick retries.
+      }
+    }
+
+    function onMessage(event) {
+      const data = event?.data;
+      if (!data || data.channel !== CHANNEL || data.type !== 'command') return;
+
+      let ok = true;
+      let result = null;
+      let error = '';
+      try {
+        result = typeof runCommand === 'function' ? runCommand(data.command, data.payload) : null;
+      } catch (cause) {
+        ok = false;
+        error = String(cause?.message || cause || 'command failed');
+      }
+
+      const target = event.source || win?.parent;
+      try {
+        target?.postMessage?.(
+          { channel: CHANNEL, type: 'response', id: data.id, ok, result, error },
+          event.origin || '*',
+        );
+      } catch {
+        // The host will time out and fall back to its own controls.
+      }
+
+      if (ok) publish();
+    }
+
+    function start() {
+      if (started) return;
+      started = true;
+      win?.addEventListener?.('message', onMessage);
+    }
+
+    function stop() {
+      if (!started) return;
+      started = false;
+      win?.removeEventListener?.('message', onMessage);
+    }
+
+    return { start, stop, publish };
+  }
+
+  return { CHANNEL, createHostBridge, createPlayerBridge };
+}
+
+
+'use strict';
+
 function createAppModule() {
   const SEEK_SECONDS = 10;
 
@@ -1176,6 +1583,8 @@ function createAppModule() {
     now = () => Date.now(),
     binge = null,
     createInteractions = null,
+    onStateChange = null,
+    remote = null,
   }) {
     let dock = null;
     let started = false;
@@ -1190,6 +1599,7 @@ function createAppModule() {
       settings: settings.normalizeSettings(null),
       rate: null,
       active: false,
+      video: false,
     };
 
     function isEnabled() {
@@ -1200,15 +1610,26 @@ function createAppModule() {
       return JSON.stringify(a) === JSON.stringify(b);
     }
 
+    function householdOn() {
+      return site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true;
+    }
+
     function syncDock() {
       player.setEnabled?.(isEnabled());
 
+      const on = householdOn();
       const flag = doc?.documentElement?.dataset;
       if (flag) {
-        flag.speedKeysHousehold =
-          site?.id === 'netflix' && isEnabled() && state.settings.householdBypass === true
-            ? 'on'
-            : 'off';
+        flag.speedKeysHousehold = on ? 'on' : 'off';
+      }
+
+      // Netflix removes the household check from ordinary /browse pages before
+      // the async settings load resolves. Mirroring the flag synchronously gives
+      // the page-side hook a chance to see the preference on the very first request.
+      try {
+        win?.localStorage?.setItem?.('speed-keys:household', on ? '1' : '0');
+      } catch {
+        // Storage can be blocked; the dataset flag still covers watch pages.
       }
 
       if (!dock) return;
@@ -1217,25 +1638,57 @@ function createAppModule() {
       dock.update(state.rate ?? rate.DEFAULT_RATE);
     }
 
+    function publishState() {
+      if (typeof onStateChange !== 'function') return;
+      try {
+        onStateChange(getState());
+      } catch {
+        // Host listeners must not break the player loop.
+      }
+    }
+
+    function skippableKinds() {
+      if (!binge) return [];
+      if (typeof binge.availableKinds === 'function') return binge.availableKinds();
+      return Array.isArray(site?.binge) ? [...site.binge] : [];
+    }
+
+    function remoteActive() {
+      return remote?.hasPlayer?.() === true;
+    }
+
     function setRate(value, source = 'api') {
       if (!isEnabled()) return null;
 
       const next = rate.clampRate(value);
       state.rate = next;
       player.setRate(next);
+
+      if (remoteActive()) {
+        // The player lives in a cross-origin frame; the rate command is
+        // fire-and-forget so the UI never waits on a postMessage round trip.
+        remote.setRate(next);
+      }
       saveRate(next);
 
       if (dock) {
         dock.update(next);
         if (source === 'key') dock.flash();
       }
+      publishState();
 
       return next;
     }
 
+    function currentRate() {
+      if (state.rate !== null) return state.rate;
+      const remoteState = remoteActive() ? remote.state?.() : null;
+      if (remoteState && Number.isFinite(remoteState.rate)) return remoteState.rate;
+      return rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
+    }
+
     function changeRate(direction) {
-      const current = state.rate ?? rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
-      return setRate(rate.stepRate(current, direction, state.settings.step), 'key');
+      return setRate(rate.stepRate(currentRate(), direction, state.settings.step), 'key');
     }
 
     function handleKeyDown(event) {
@@ -1248,7 +1701,7 @@ function createAppModule() {
       if (!action) return;
 
       if (action === 'skip') {
-        if (!player.scan()) return;
+        if (!hasPlayback()) return;
         const result = manualSkip();
         if (result) {
           event.preventDefault();
@@ -1259,7 +1712,7 @@ function createAppModule() {
 
       if (action === 'seekBack' || action === 'seekFwd') {
         if (site?.id === 'youtube') return;
-        if (!player.scan()) return;
+        if (!hasPlayback()) return;
 
         const direction = action === 'seekFwd' ? 1 : -1;
         if (!seekBy(direction * SEEK_SECONDS)) return;
@@ -1269,7 +1722,7 @@ function createAppModule() {
         return;
       }
 
-      if (!player.scan()) return;
+      if (!hasPlayback()) return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -1282,9 +1735,32 @@ function createAppModule() {
       changeRate(action === 'plus' ? 1 : -1);
     }
 
+    function hasPlayback() {
+      if (remoteActive()) return remote.state?.()?.active === true;
+      return Boolean(player.scan());
+    }
+
+    function remoteSkipResult(response) {
+      if (!response?.ok || !response.result) return null;
+      announceSkip(response.result);
+      publishState();
+      return response.result;
+    }
+
+    function remoteSkippable() {
+      return remoteActive() ? remote.state?.()?.skippable ?? null : null;
+    }
+
     function manualSkip() {
       if (!started || !isEnabled() || !binge) return null;
-      if (!player.scan()) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        const skippable = remoteSkippable();
+        if (!skippable) return null;
+        remote.skip('manual', [skippable.kind]).then(remoteSkipResult);
+        return skippable;
+      }
 
       const result = binge.scan({ manual: true });
       if (!result) return null;
@@ -1295,9 +1771,31 @@ function createAppModule() {
       return result;
     }
 
+    const AUTO_SETTING_BY_KIND = {
+      intro: 'skipIntro',
+      recap: 'skipRecap',
+      credits: 'skipCredits',
+      next: 'nextEpisode',
+      stillWatching: 'dismissStillWatching',
+    };
+
+    function autoSkipRemote() {
+      const skippable = remoteSkippable();
+      if (!skippable) return null;
+      if (state.settings.binge?.[AUTO_SETTING_BY_KIND[skippable.kind]] !== true) return null;
+
+      remote.skip('auto').then(remoteSkipResult);
+      return skippable;
+    }
+
     function seekBy(seconds) {
       if (!started || !isEnabled()) return false;
       if (!Number.isFinite(seconds) || seconds === 0) return false;
+
+      if (remoteActive()) {
+        remote.seek(seconds);
+        return true;
+      }
 
       const video = player.scan();
       if (!video) return false;
@@ -1321,7 +1819,13 @@ function createAppModule() {
 
     function autoSkip() {
       if (!started || !isEnabled() || !binge) return null;
-      if (!player.scan()) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        const result = autoSkipRemote();
+        if (result) dock?.notify?.(KIND_MESSAGES[result.kind] ?? result.label);
+        return result;
+      }
 
       const result = binge.scan({ manual: false });
       if (!result) return null;
@@ -1330,14 +1834,63 @@ function createAppModule() {
       return result;
     }
 
+    function announceSkip(result) {
+      const message = KIND_MESSAGES[result.kind] ?? result.label;
+      dock?.notify?.(message);
+      dock?.announce?.(message);
+    }
+
+    function clickKinds(kinds) {
+      if (!started || !isEnabled() || !binge) return null;
+      if (!hasPlayback()) return null;
+
+      if (remoteActive()) {
+        remote.skip('manual', kinds).then(remoteSkipResult);
+        return null;
+      }
+
+      const result = binge.scan({ kinds });
+      if (!result) return null;
+
+      announceSkip(result);
+      publishState();
+      return result;
+    }
+
+    // Popup one-tap action: the popup asks for the visible action name first,
+    // then clicks exactly that kind instead of guessing from settings.
+    function skipKind(kind) {
+      return clickKinds(kind ? [kind] : skippableKinds());
+    }
+
+    // Clicks whichever skip action is currently visible, regardless of the
+    // automatic toggles. Used by the popup's live action label.
+    function skipVisible() {
+      return clickKinds(skippableKinds());
+    }
+
     function scan() {
       if (!started) return null;
 
       const video = player.scan();
-      state.active = Boolean(video);
+      const remoteState = remoteActive() ? remote.state?.() : null;
+      if (remoteState && Number.isFinite(remoteState.rate)) {
+        // Mirror the frame's real rate. In remote mode no local <video> exists
+        // to read, and the frame can change rate on its own (native controls,
+        // episode changes), so a saved-rate-only view would drift.
+        const changed = state.rate !== null && state.rate !== remoteState.rate;
+        state.rate = remoteState.rate;
+        if (changed && dock) dock.update(state.rate);
+      }
 
-      if (dock) dock.setActive(state.active);
-      return video;
+      state.active = Boolean(video) || remoteState?.active === true;
+      state.video = state.active;
+
+      if (dock) {
+        dock.setVideo?.(state.video);
+        dock.setActive(state.active);
+      }
+      return video ?? (remoteState?.active ? remoteState : null);
     }
 
     function queueScan() {
@@ -1357,11 +1910,13 @@ function createAppModule() {
         lastPath = path;
         scan();
         autoSkip();
+        publishState();
         return;
       }
 
       scan();
       autoSkip();
+      publishState();
     }
 
     function applyExternalSettings(value) {
@@ -1371,15 +1926,18 @@ function createAppModule() {
       state.settings = next;
       syncDock();
       scan();
+      publishState();
     }
 
     async function updateSettings(patch, { persist = true } = {}) {
       state.settings = settings.mergeSettings(state.settings, patch);
       syncDock();
+      publishState();
 
       if (persist) await settingsStore.set(state.settings);
 
       scan();
+      publishState();
       return state.settings;
     }
 
@@ -1420,7 +1978,10 @@ function createAppModule() {
       createDockInstance();
       syncDock();
 
-      if (state.rate !== null) player.setRate(state.rate);
+      if (state.rate !== null) {
+        player.setRate(state.rate);
+        if (remoteActive()) remote.setRate(state.rate);
+      }
 
       if (createInteractions) {
         try {
@@ -1477,6 +2038,7 @@ function createAppModule() {
       unsubscribeSettings = settingsStore.subscribe(applyExternalSettings);
       started = true;
       scan();
+      publishState();
     }
 
     function stop() {
@@ -1503,11 +2065,22 @@ function createAppModule() {
     }
 
     function getState() {
+      let skippable = remoteSkippable();
+      if (!skippable && started && isEnabled() && binge && typeof binge.peek === 'function') {
+        try {
+          skippable = binge.peek({ kinds: skippableKinds() });
+        } catch {
+          skippable = null;
+        }
+      }
+
       return {
         settings: state.settings,
         rate: state.rate,
         active: state.active,
+        video: state.video,
         enabled: isEnabled(),
+        skippable,
       };
     }
 
@@ -1523,6 +2096,8 @@ function createAppModule() {
       manualSkip,
       seekBy,
       autoSkip,
+      skipVisible,
+      skipKind,
       tickForTest: tick,
     };
   }
@@ -1639,6 +2214,8 @@ function createStylesModule() {
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.01em;
     }
+
+
 
     .sk-chevron {
       color: var(--sk-muted);
@@ -1982,6 +2559,15 @@ function createStylesModule() {
       margin-bottom: 4px;
     }
 
+    .sk-group-title {
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      color: var(--sk-text);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
     .sk-group .sk-field {
       margin-left: 18px;
     }
@@ -1991,6 +2577,17 @@ function createStylesModule() {
       color: var(--sk-muted);
       font-size: 10px;
       line-height: 1.45;
+    }
+
+    .sk-household {
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid var(--sk-line);
+    }
+
+    .sk-household .sk-field,
+    .sk-household .sk-group-note {
+      margin-left: 0;
     }
 
     .sk-root[data-flash="true"] .sk-pill,
@@ -2032,6 +2629,8 @@ function createStylesModule() {
 'use strict';
 
 function createDockModule() {
+  const BRAND = 'BingeKit';
+
   function createDock({
     site,
     settings,
@@ -2054,6 +2653,7 @@ function createDockModule() {
     let currentRate = rateModule.clampRate(rate);
     let enabled = true;
     let active = false;
+    let hasVideo = true;
     let collapsed = Boolean(settings.startCollapsed);
     let flashing = false;
     let flashTimer = 0;
@@ -2126,7 +2726,7 @@ function createDockModule() {
         {
           type: 'button',
           className: 'sk-grip',
-          'aria-label': 'Move Speed Keys. Use arrow keys to move.',
+          'aria-label': `Move ${BRAND}. Use arrow keys to move.`,
         },
         [svg],
       );
@@ -2143,7 +2743,12 @@ function createDockModule() {
 
     const root = element('div', {
       className: 'sk-root',
-      dataset: { collapsed: String(collapsed), visible: 'false', flash: 'false' },
+      dataset: {
+        collapsed: String(collapsed),
+        visible: 'false',
+        flash: 'false',
+        video: 'true',
+      },
     });
     root.style.setProperty('--sk-accent', site.accent || '#e50914');
     root.style.setProperty('--sk-on-accent', site.onAccent || '#ffffff');
@@ -2152,6 +2757,7 @@ function createDockModule() {
       className: 'sk-pill-rate',
       text: rateModule.formatRate(currentRate),
     });
+
     const chevron = element('span', { className: 'sk-chevron', text: '⌄', 'aria-hidden': 'true' });
     const pillMain = element(
       'button',
@@ -2231,7 +2837,7 @@ function createDockModule() {
     const settingsToggle = element('button', {
       type: 'button',
       className: 'sk-icon sk-settings-toggle',
-      'aria-label': 'Speed Keys settings',
+      'aria-label': `${BRAND} settings`,
       'aria-expanded': 'false',
       'aria-controls': 'sk-settings',
       text: '⚙',
@@ -2366,34 +2972,38 @@ function createDockModule() {
         );
       }
 
-      if (site.id === 'netflix') {
-        const input = element('input', {
-          type: 'checkbox',
-          id: 'sk-household-bypass',
-          checked: currentSettings.householdBypass === true,
-        });
-        input.addEventListener('change', () => {
-          onSettingsChange({ householdBypass: input.checked });
-        });
-        checkboxInputs.set('sk-household-bypass', input);
-
-        groups.push(
-          element('details', { className: 'sk-group' }, [
-            element('summary', { text: 'Netflix' }),
-            element('label', { className: 'sk-field' }, [
-              element('span', { text: 'Skip household check' }),
-              input,
-            ]),
-            element('p', {
-              className: 'sk-group-note',
-              text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
-            }),
-          ]),
-        );
-      }
-
       return groups;
     }
+
+    function buildHouseholdControl() {
+      if (site.household !== true) return null;
+
+      const input = element('input', {
+        type: 'checkbox',
+        id: 'sk-household-bypass',
+        checked: currentSettings.householdBypass === true,
+      });
+      input.addEventListener('change', () => {
+        onSettingsChange({ householdBypass: input.checked });
+      });
+      checkboxInputs.set('sk-household-bypass', input);
+
+      // Kept outside the settings drawer and collapsible groups: on ordinary
+      // Netflix pages this is the main reason to open the dock.
+      return element('div', { className: 'sk-household' }, [
+        element('div', { className: 'sk-group-title', text: 'Netflix household' }),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Skip household check' }),
+          input,
+        ]),
+        element('p', {
+          className: 'sk-group-note sk-household-note',
+          text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
+        }),
+      ]);
+    }
+
+    const householdControl = buildHouseholdControl();
 
     const closeSettings = element('button', {
       type: 'button',
@@ -2401,26 +3011,30 @@ function createDockModule() {
       text: 'Close',
     });
 
+    const playbackFields = element('div', { className: 'sk-fields' }, [
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: `Enable on ${site.label}` }),
+        siteEnabledInput,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Key step' }),
+        stepSelect,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Show speed dock' }),
+        showDockInput,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Start collapsed' }),
+        startCollapsedInput,
+      ]),
+    ]);
+
     const settingsPanel = element(
       'div',
       { className: 'sk-settings', id: 'sk-settings', hidden: true },
       [
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: `Enable on ${site.label}` }),
-          siteEnabledInput,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Key step' }),
-          stepSelect,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Show speed dock' }),
-          showDockInput,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Start collapsed' }),
-          startCollapsedInput,
-        ]),
+        playbackFields,
         ...buildBingeGroups(),
         element('div', { className: 'sk-settings-actions' }, [
           resetSettings,
@@ -2452,7 +3066,7 @@ function createDockModule() {
 
     const siteLabel = element('span', { className: 'sk-site', text: site.label });
     const title = element('div', { className: 'sk-title' }, [
-      element('span', { text: 'Speed Keys' }),
+      element('span', { text: BRAND }),
       siteLabel,
     ]);
 
@@ -2488,7 +3102,18 @@ function createDockModule() {
         'aria-label': 'Playback speed controls',
         hidden: collapsed,
       },
-      [header, readout, slider, presets, actions, settingsPanel, footer, live, liveAction],
+      [
+        header,
+        readout,
+        slider,
+        presets,
+        actions,
+        householdControl,
+        settingsPanel,
+        footer,
+        live,
+        liveAction,
+      ],
     );
 
     root.append(pill, panel);
@@ -2537,28 +3162,45 @@ function createDockModule() {
     }
 
     function renderVisibility() {
-      const persistent = active && (currentSettings.showDock || !enabled);
-      const transient = active && (flashing || settingsOpen());
+      // On a video page the dock follows the existing show/flash rules. On a
+      // page with no video (Netflix browse, settings, errors) the dock is not
+      // bingeing anything, so keep the pill reachable — that is where the
+      // household switch lives.
+      const videoMode = hasVideo;
+      const householdReachable = site.household === true;
+      const persistent = videoMode
+        ? active && (currentSettings.showDock || !enabled)
+        : householdReachable;
+      const transient = videoMode && active && (flashing || settingsOpen());
       const visible = persistent || transient;
 
       host.style.display = visible ? 'block' : 'none';
       root.dataset.visible = String(visible);
 
+      // On a video page the household switch lives in the settings drawer; on
+      // a page without a video it is promoted so it stays one click away.
+      if (householdControl) householdControl.hidden = videoMode && !settingsOpen();
+
       if (visible) applyPosition(currentSettings.position);
+    }
+
+    function renderPillLabel() {
+      const stateLabel = !hasVideo
+        ? `${BRAND} on ${site.label}`
+        : enabled
+          ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+          : `${BRAND} is off for ${site.label}`;
+      pillMain.setAttribute(
+        'aria-label',
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
+      );
     }
 
     function renderCollapsed() {
       panel.hidden = collapsed;
       root.dataset.collapsed = String(collapsed);
       pillMain.setAttribute('aria-expanded', String(!collapsed));
-
-      const stateLabel = enabled
-        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
-        : `Speed Keys is off for ${site.label}`;
-      pillMain.setAttribute(
-        'aria-label',
-        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
-      );
+      renderPillLabel();
     }
 
     function expand() {
@@ -2604,21 +3246,26 @@ function createDockModule() {
     }
 
     function renderRate() {
-      const text = enabled ? rateModule.formatRate(currentRate) : 'Off';
-      pillRate.textContent = text;
-      panelRate.textContent = text;
+      pillRate.textContent = !hasVideo
+        ? site.label
+        : enabled
+          ? rateModule.formatRate(currentRate)
+          : 'Off';
+      panelRate.textContent = !hasVideo
+        ? '—'
+        : enabled
+          ? rateModule.formatRate(currentRate)
+          : 'Off';
       slider.setAttribute(
         'aria-valuetext',
-        enabled ? `${Number(currentRate.toFixed(2))} times speed` : 'Speed Keys is off',
+        !hasVideo
+          ? 'No video on this page'
+          : enabled
+            ? `${Number(currentRate.toFixed(2))} times speed`
+            : `${BRAND} is off`,
       );
 
-      const stateLabel = enabled
-        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
-        : `Speed Keys is off for ${site.label}`;
-      pillMain.setAttribute(
-        'aria-label',
-        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
-      );
+      renderPillLabel();
     }
 
     function updateRate(value) {
@@ -2642,17 +3289,19 @@ function createDockModule() {
     function renderEnabledState() {
       root.dataset.enabled = String(enabled);
 
-      const disabled = !enabled;
-      for (const button of presetButtons.values()) button.disabled = disabled;
-      minus.disabled = disabled;
-      reset.disabled = disabled;
-      plus.disabled = disabled;
-      slider.disabled = disabled;
+      const rateDisabled = !enabled || !hasVideo;
+      for (const button of presetButtons.values()) button.disabled = rateDisabled;
+      minus.disabled = rateDisabled;
+      reset.disabled = rateDisabled;
+      plus.disabled = rateDisabled;
+      slider.disabled = rateDisabled;
       siteEnabledInput.checked = enabled;
 
-      hint.textContent = enabled
-        ? 'subtitles in sync'
-        : `Speed Keys is off for ${site.label}.`;
+      hint.textContent = !hasVideo
+        ? 'Open a video to change speed.'
+        : enabled
+          ? 'subtitles in sync'
+          : `${BRAND} is off for ${site.label}.`;
 
       updateRate(currentRate);
     }
@@ -2727,6 +3376,15 @@ function createDockModule() {
         cancel(flashTimer);
         cancel(collapseTimer);
       }
+      renderVisibility();
+    }
+
+    function setVideo(value) {
+      const next = Boolean(value);
+      if (next === hasVideo) return;
+      hasVideo = next;
+      root.dataset.video = String(hasVideo);
+      renderEnabledState();
       renderVisibility();
     }
 
@@ -2821,7 +3479,7 @@ function createDockModule() {
 
       if (state.moved && state.last) {
         onSettingsChange({ position: state.last });
-        live.textContent = 'Speed Keys moved';
+        live.textContent = `${BRAND} moved`;
       }
     }
 
@@ -2850,7 +3508,7 @@ function createDockModule() {
       host.style.left = `${next.x}px`;
       host.style.top = `${next.y}px`;
       queuePositionSave(next);
-      live.textContent = 'Speed Keys moved';
+      live.textContent = `${BRAND} moved`;
     }
 
     slider.addEventListener('input', () => {
@@ -2910,6 +3568,7 @@ function createDockModule() {
       setSettings,
       setEnabled,
       setActive,
+      setVideo,
       expand,
       collapse,
       getRate() {
@@ -3004,6 +3663,153 @@ function createVideoHostModule() {
 'use strict';
 
 function createHostModule() {
+  function createStoreFor(storageKind, storage, settings, win) {
+    const stores = createStoreModule();
+    return storageKind === 'chrome'
+      ? stores.createChromeStore(storage, stores.CHROME_SETTINGS_KEY)
+      : stores.createLocalStore(storage, settings.SETTINGS_KEY, win);
+  }
+
+  function loadStoredRate(win) {
+    try {
+      const current = win.localStorage.getItem('speed-keys:rate');
+      const legacy = win.localStorage.getItem('nf-speed-keys:rate');
+
+      if (current === null && legacy !== null) {
+        win.localStorage.setItem('speed-keys:rate', legacy);
+        win.localStorage.removeItem('nf-speed-keys:rate');
+        return legacy;
+      }
+
+      return current ?? legacy;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveStoredRate(win, value) {
+    try {
+      win.localStorage.setItem('speed-keys:rate', String(value));
+      win.localStorage.removeItem('nf-speed-keys:rate');
+    } catch {
+      // Storage can be unavailable; the in-memory rate still works for this page.
+    }
+  }
+
+  // The Crunchyroll Vilos player lives on static.crunchyroll.com. This branch
+  // runs inside that iframe only: no dock, no keyboard handlers, just a bridge
+  // that publishes player state and accepts the parent's speed/skip commands.
+  function startPlayerFrame({ doc, win, site }) {
+    const rate = createRateModule();
+    const settings = createSettingsModule();
+    const players = createPlayerModule();
+    const videos = createVideoHostModule();
+    const binge = createBingeModule();
+    const interactions = createInteractionsModule();
+    const frames = createFrameBridgeModule();
+
+    // The frame never reads storage: its origin cannot see the watch page's
+    // settings, and the parent pushes authoritative preferences immediately.
+    let currentSettings = settings.normalizeSettings(null);
+    let frameInteractions = null;
+
+    const player = players.createPlayer({
+      getVideo: () => videos.findVideo(site, doc),
+      clampRate: rate.clampRate,
+      initialRate: null,
+    });
+
+    const bingeInstance = binge.createBinge({
+      site,
+      doc,
+      win,
+      getSettings: () => currentSettings,
+    });
+
+    function snapshot() {
+      const video = player.scan();
+      const current = Number.isFinite(video?.playbackRate) ? video.playbackRate : null;
+      return {
+        active: Boolean(video),
+        rate: current,
+        skippable: bingeInstance.peek({ kinds: bingeInstance.availableKinds() }),
+      };
+    }
+
+    const bridge = frames.createPlayerBridge({
+      win,
+      getState: snapshot,
+      runCommand(command, payload) {
+        if (command === 'set-rate') {
+          const value = rate.clampRate(payload?.rate);
+          player.setRate(value);
+          return { rate: value };
+        }
+
+        if (command === 'configure') {
+          currentSettings = settings.normalizeSettings({
+            ...currentSettings,
+            ...(payload && typeof payload === 'object' ? payload : {}),
+          });
+          return { settings: currentSettings };
+        }
+
+        if (command === 'skip') {
+          const kinds = Array.isArray(payload?.kinds) ? payload.kinds : undefined;
+          if (kinds && kinds.length) return bingeInstance.scan({ kinds });
+          return bingeInstance.scan({ manual: payload?.manual === true });
+        }
+
+        if (command === 'seek') {
+          const video = player.scan();
+          const offset = Number(payload?.seconds);
+          if (!video || !Number.isFinite(offset)) return null;
+          const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+          let next = current + offset;
+          if (Number.isFinite(video.duration)) next = Math.min(video.duration, next);
+          video.currentTime = Math.max(0, next);
+          return { currentTime: video.currentTime };
+        }
+
+        return null;
+      },
+    });
+
+    bridge.start();
+
+    try {
+      frameInteractions = interactions.createInteractions({
+        doc,
+        win,
+        site,
+        getVideo: () => player.scan(),
+        isEnabled: () => settings.isSiteEnabled(currentSettings, site.id),
+        getSettings: () => currentSettings,
+      });
+      frameInteractions.attach();
+    } catch {
+      frameInteractions = null;
+    }
+
+    win.setInterval(() => bridge.publish(), 1000);
+
+    if (typeof doc?.addEventListener === 'function') {
+      for (const eventName of ['loadedmetadata', 'play', 'playing', 'ratechange', 'seeked']) {
+        doc.addEventListener(eventName, () => bridge.publish(), true);
+      }
+    }
+
+    return {
+      frame: true,
+      ready: Promise.resolve(),
+      publish: bridge.publish,
+      destroy() {
+        bridge.stop();
+        frameInteractions?.detach();
+      },
+    };
+  }
+
   function startSpeedKeys({
     storageKind = 'local',
     storage = globalThis.localStorage,
@@ -3013,6 +3819,20 @@ function createHostModule() {
     const sites = createSitesModule();
     const site = sites.detectSite(doc?.location?.hostname || '', doc?.location?.pathname || '');
     if (!site) return null;
+
+    const inFrame = win.top !== win;
+    const playerFrameHost = sites.isPlayerFrameHost?.(doc?.location?.hostname || '') === true;
+
+    if (playerFrameHost) {
+      // Only the embedded Vilos frame talks to the parent. Opening that host
+      // top-level (or an unrelated iframe) gets nothing.
+      return inFrame ? startPlayerFrame({ doc, win, site }) : null;
+    }
+
+    if (inFrame) {
+      // Unrelated iframes (ads, embeds) never get a dock or keyboard hooks.
+      return null;
+    }
 
     const rate = createRateModule();
     const settings = createSettingsModule();
@@ -3025,6 +3845,7 @@ function createHostModule() {
     const household = createHouseholdModule();
     const binge = createBingeModule();
     const interactions = createInteractionsModule();
+    const frames = createFrameBridgeModule();
 
     // Opt-in household-check helper: the flag is written by the app from
     // settings; the patch only acts while it reads 'on'.
@@ -3037,10 +3858,7 @@ function createHostModule() {
       // The page keeps working if the patch cannot install.
     }
 
-    const settingsStore =
-      storageKind === 'chrome'
-        ? stores.createChromeStore(storage, stores.CHROME_SETTINGS_KEY)
-        : stores.createLocalStore(storage, settings.SETTINGS_KEY, win);
+    const settingsStore = createStoreFor(storageKind, storage, settings, win);
 
     const player = players.createPlayer({
       getVideo: () => videos.findVideo(site, doc),
@@ -3048,9 +3866,21 @@ function createHostModule() {
       initialRate: null,
     });
 
-    const bingeModule = binge;
-    const interactionsModule = interactions;
-    const videosModule = videos;
+    const frameBridge =
+      site.id === 'crunchyroll'
+        ? frames.createHostBridge({
+            win,
+            isTrustedFrame: (event) => {
+              try {
+                return sites.isPlayerFrameHost?.(new URL(event.origin).hostname) === true;
+              } catch {
+                return false;
+              }
+            },
+          })
+        : null;
+
+    frameBridge?.start();
 
     const app = apps.createApp({
       site,
@@ -3060,7 +3890,7 @@ function createHostModule() {
       settings,
       keyboard,
       createDock: docks.createDock,
-      binge: bingeModule.createBinge({
+      binge: binge.createBinge({
         site,
         doc,
         win,
@@ -3072,40 +3902,62 @@ function createHostModule() {
           }
         },
       }),
-      createInteractions: interactionsModule.createInteractions,
-      loadRate: () => {
-        try {
-          const current = win.localStorage.getItem('speed-keys:rate');
-          const legacy = win.localStorage.getItem('nf-speed-keys:rate');
-
-          if (current === null && legacy !== null) {
-            win.localStorage.setItem('speed-keys:rate', legacy);
-            win.localStorage.removeItem('nf-speed-keys:rate');
-            return rate.parseRate(legacy);
+      createInteractions: interactions.createInteractions,
+      remote: frameBridge
+        ? {
+            hasPlayer: () => frameBridge.hasPlayer(),
+            state: () => frameBridge.getState(),
+            setRate: (value) => frameBridge.send('set-rate', { rate: value }),
+            skip: (kind, kinds) =>
+              frameBridge.send('skip', {
+                kinds,
+                ...(kind === 'manual' ? { manual: true } : {}),
+              }),
+            seek: (seconds) => frameBridge.send('seek', { seconds }),
+            configure: (next) =>
+              frameBridge.send('configure', {
+                binge: next?.binge ?? {},
+                interactions: next?.interactions ?? {},
+                perSite: next?.perSite ?? {},
+              }),
           }
-
-          return rate.parseRate(current ?? legacy);
-        } catch {
-          return null;
-        }
+        : null,
+      onStateChange: (next) => {
+        if (!frameBridge) return;
+        frameBridge.send('configure', {
+          binge: next.settings.binge,
+          interactions: next.settings.interactions,
+          perSite: next.settings.perSite,
+        });
       },
-      saveRate: (value) => {
-        try {
-          win.localStorage.setItem('speed-keys:rate', String(value));
-          win.localStorage.removeItem('nf-speed-keys:rate');
-        } catch {
-          // Storage can be unavailable; the in-memory rate still works for this page.
-        }
+      loadRate: () => {
+        const stored = loadStoredRate(win);
+        return rate.parseRate(stored);
       },
+      saveRate: (value) => saveStoredRate(win, value),
       doc,
       win,
     });
 
     const ready = app.start().catch((error) => {
-      if (globalThis.console?.warn) console.warn('[Speed Keys] start failed', error);
+      if (globalThis.console?.warn) console.warn('[BingeKit] start failed', error);
     });
 
-    return { app, site, rate, settings, player, ready };
+    // Popup-facing skip: resolves with the clicked action on a normal page and
+    // with the player frame's answer on Crunchyroll.
+    async function skip(kind) {
+      if (frameBridge?.hasPlayer()) {
+        const response = await frameBridge.send(
+          'skip',
+          kind ? { kinds: [kind] } : { manual: true },
+        );
+        return response?.ok ? response.result : null;
+      }
+
+      return kind ? app.skipKind(kind) : app.skipVisible();
+    }
+
+    return { app, site, rate, settings, player, frameBridge, skip, ready };
   }
 
   return { startSpeedKeys };
@@ -3126,12 +3978,14 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
     win: speedKeysExtensionWindow,
   });
 
-  if (host) {
+  // The player-frame branch has its own postMessage bridge; answering the
+  // popup from an iframe would race the top frame's response.
+  if (host && !host.frame) {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!message || typeof message.type !== 'string') return false;
 
       if (message.type === 'speedkeys:get-state') {
-        host.ready.then(() => {
+        host.ready.then(async () => {
           const state = host.app.getState();
           sendResponse({
             ok: true,
@@ -3141,10 +3995,13 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
               accent: host.site.accent,
               onAccent: host.site.onAccent,
             },
+            binge: Array.isArray(host.site.binge) ? host.site.binge : [],
             rate: state.rate,
             settings: state.settings,
             active: state.active,
+            video: state.video,
             enabled: state.enabled,
+            skippable: state.skippable,
           });
         });
         return true;
@@ -3167,18 +4024,16 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
       }
 
       if (message.type === 'speedkeys:skip') {
-        host.ready.then(() => {
-          try {
-            const result = host.app.manualSkip();
+        host.ready
+          .then(() => host.skip(typeof message.kind === 'string' ? message.kind : ''))
+          .then((result) => {
             sendResponse({
               ok: true,
               skipped: Boolean(result),
               kind: result?.kind ?? null,
             });
-          } catch {
-            sendResponse({ ok: false });
-          }
-        });
+          })
+          .catch(() => sendResponse({ ok: false, skipped: false }));
         return true;
       }
 

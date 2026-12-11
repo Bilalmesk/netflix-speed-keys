@@ -8,28 +8,48 @@ const { createSitesModule } = require('../src/core/sites.js');
 const sites = createSitesModule();
 
 function fakeButton(label, opts = {}) {
+  const attributes = {
+    'aria-label': opts.ariaLabel,
+    title: opts.title,
+    'data-uia': opts.dataUia,
+    'data-testid': opts.dataTestId,
+    id: opts.id,
+    class: opts.className,
+    ...opts.attrs,
+  };
   const button = {
     textContent: label,
-    getAttribute: (name) => (name === 'aria-label' ? (opts.ariaLabel ?? '') : ''),
+    disabled: opts.disabled === true,
+    getAttribute: (name) => attributes[name] ?? '',
     getBoundingClientRect: () => ({ width: opts.hidden ? 0 : 120, height: opts.hidden ? 0 : 30 }),
     click: () => {
       button.clicks += 1;
       opts.onClick?.();
     },
     clicks: 0,
+    __style: opts.style,
   };
   return button;
 }
 
-function fakeDoc(buttons) {
+function fakeDoc(buttons, opts = {}) {
   return {
-    querySelectorAll: () => buttons,
+    selectorCalls: [],
+    querySelectorAll(selector) {
+      this.selectorCalls.push(selector);
+      return opts.selectorResults?.[selector] ?? buttons;
+    },
   };
 }
 
 function fakeWin() {
   return {
-    getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
+    getComputedStyle: (element) => ({
+      display: 'block',
+      visibility: 'visible',
+      opacity: '1',
+      ...(element?.__style ?? {}),
+    }),
   };
 }
 
@@ -268,4 +288,150 @@ test('isAvailable reports what the site supports', () => {
 
   assert.equal(instance.isAvailable('intro'), true);
   assert.equal(instance.isAvailable('credits'), false);
+});
+
+// --- v3 localized matching and discovery ---
+
+test('localized skip labels match across the supported UI languages', () => {
+  const binge = createBingeModule();
+  const cases = [
+    [sites.SITES.netflix, "Passer l'intro", 'intro'],
+    [sites.SITES.primevideo, 'Passer le résumé', 'recap'],
+    [sites.SITES.crunchyroll, 'Passer les crédits', 'credits'],
+    [sites.SITES.netflix, 'Épisode suivant', 'next'],
+    [sites.SITES.netflix, 'Toujours là ?', 'stillWatching'],
+    [sites.SITES.netflix, 'Saltar intro', 'intro'],
+    [sites.SITES.primevideo, 'Saltar el resumen', 'recap'],
+    [sites.SITES.primevideo, 'Saltar los créditos', 'credits'],
+    [sites.SITES.netflix, 'Siguiente episodio', 'next'],
+    [sites.SITES.primevideo, '¿Sigues ahí?', 'stillWatching'],
+    [sites.SITES.netflix, 'Intro überspringen', 'intro'],
+    [sites.SITES.primevideo, 'Zusammenfassung überspringen', 'recap'],
+    [sites.SITES.crunchyroll, 'Abspann überspringen', 'credits'],
+    [sites.SITES.netflix, 'Nächste Folge', 'next'],
+    [sites.SITES.netflix, 'Bist du noch da?', 'stillWatching'],
+    [sites.SITES.netflix, 'Pular introdução', 'intro'],
+    [sites.SITES.primevideo, 'Pular resumo', 'recap'],
+    [sites.SITES.primevideo, 'Pular créditos', 'credits'],
+    [sites.SITES.netflix, 'Próximo episódio', 'next'],
+    [sites.SITES.primevideo, 'Ainda está assistindo?', 'stillWatching'],
+    [sites.SITES.primevideo, 'Salta riepilogo', 'recap'],
+    [sites.SITES.primevideo, 'Episodio successivo', 'next'],
+    [sites.SITES.netflix, 'イントロをスキップ', 'intro'],
+    [sites.SITES.primevideo, 'あらすじをスキップ', 'recap'],
+    [sites.SITES.crunchyroll, 'クレジットをスキップ', 'credits'],
+    [sites.SITES.netflix, '次のエピソード', 'next'],
+    [sites.SITES.netflix, 'まだ視聴していますか', 'stillWatching'],
+  ];
+
+  for (const [site, label, kind] of cases) {
+    const found = binge.findAction({
+      doc: fakeDoc([fakeButton(label)]),
+      site,
+      kinds: [kind],
+      clicked: new WeakSet(),
+      win: fakeWin(),
+    });
+
+    assert.ok(found, `expected "${label}" to match ${kind} on ${site.label}`);
+    assert.equal(found.kind, kind, `"${label}" should be ${kind}`);
+  }
+});
+
+test('camelCase and hyphenated data hooks match without visible text', () => {
+  const binge = createBingeModule();
+
+  const byTestId = fakeButton('', { dataTestId: 'skipIntro' });
+  const found = binge.findAction({
+    doc: fakeDoc([byTestId]),
+    site: sites.SITES.crunchyroll,
+    kinds: ['intro'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+  assert.ok(found, 'data-testid="skipIntro" should match intro');
+
+  const byAria = fakeButton('', { ariaLabel: 'Skip-Credits' });
+  const credits = binge.findAction({
+    doc: fakeDoc([byAria]),
+    site: sites.SITES.crunchyroll,
+    kinds: ['credits'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+  assert.ok(credits, 'a hyphenated aria-label should match credits');
+});
+
+test('Crunchyroll legacy #skip_button is discovered by the per-site selector', () => {
+  const binge = createBingeModule();
+  const skip = fakeButton('Skip Intro', { id: 'skip_button' });
+  const doc = fakeDoc([skip], {
+    selectorResults: {
+      'button, [role="button"], a, #skip_button, [data-testid*="skip" i], [class*="skip" i], [id*="skip" i], [aria-label*="skip" i]': [skip],
+    },
+  });
+
+  const found = binge.findAction({
+    doc,
+    site: sites.SITES.crunchyroll,
+    kinds: ['intro'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.ok(found);
+  assert.ok(
+    doc.selectorCalls.some((selector) => selector.includes('#skip_button')),
+    'the curated Crunchyroll selector should be queried',
+  );
+});
+
+test('fading (opacity 0) controls are ignored until they are visible', () => {
+  const binge = createBingeModule();
+  const fading = fakeButton('Skip Intro', { style: { opacity: '0' } });
+
+  const found = binge.findAction({
+    doc: fakeDoc([fading]),
+    site: sites.SITES.crunchyroll,
+    kinds: ['intro'],
+    clicked: new WeakSet(),
+    win: fakeWin(),
+  });
+
+  assert.equal(found, null);
+});
+
+test('peek reports a visible action without clicking it', () => {
+  const binge = createBingeModule();
+  const intro = fakeButton('Skip Intro');
+  const instance = binge.createBinge({
+    site: sites.SITES.netflix,
+    doc: fakeDoc([intro]),
+    win: fakeWin(),
+    getSettings: () => ({ binge: {} }),
+  });
+
+  const first = instance.peek({ kinds: ['intro'] });
+  assert.ok(first);
+  assert.equal(first.kind, 'intro');
+  assert.equal(intro.clicks, 0);
+
+  instance.scan({ kinds: ['intro'] });
+  assert.equal(intro.clicks, 1);
+  assert.equal(instance.peek({ kinds: ['intro'] }), null, 'clicked elements are not peeked again');
+});
+
+test('scan accepts an explicit kind list for the popup action', () => {
+  const binge = createBingeModule();
+  const credits = fakeButton('Skip Credits');
+  const instance = binge.createBinge({
+    site: sites.SITES.primevideo,
+    doc: fakeDoc([credits]),
+    win: fakeWin(),
+    getSettings: () => ({ binge: { skipCredits: false } }),
+  });
+
+  const result = instance.scan({ kinds: ['credits'] });
+  assert.ok(result);
+  assert.equal(credits.clicks, 1);
 });

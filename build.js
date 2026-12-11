@@ -5,7 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const root = __dirname;
-const VERSION = '2.1.0';
+const VERSION = '3.0.0';
 
 const CORE_MODULES = [
   'src/core/rate.js',
@@ -17,6 +17,7 @@ const CORE_MODULES = [
   'src/core/household.js',
   'src/core/binge.js',
   'src/core/interactions.js',
+  'src/core/frames.js',
   'src/core/app.js',
   'src/ui/styles.js',
   'src/ui/dock.js',
@@ -25,18 +26,18 @@ const CORE_MODULES = [
 ];
 
 const USERSCRIPT_METADATA = `// ==UserScript==
-// @name         Netflix Speed Keys
-// @namespace    https://github.com/local/netflix-speed-keys
+// @name         BingeKit
+// @namespace    https://github.com/Bilalmesk/netflix-speed-keys
 // @version      ${VERSION}
-// @description  A speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. + / − adjust speed while subtitles stay in sync.
-// @author       Speed Keys Studio
+// @description  Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
+// @author       BingeKit
 // @match        https://www.netflix.com/*
 // @match        https://www.crunchyroll.com/*
+// @match        https://static.crunchyroll.com/*
 // @match        https://www.primevideo.com/*
 // @match        https://www.youtube.com/*
 // @grant        none
 // @run-at       document-start
-// @noframes
 // @license      MIT
 // ==/UserScript==
 `;

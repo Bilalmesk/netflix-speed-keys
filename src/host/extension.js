@@ -12,12 +12,14 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
     win: speedKeysExtensionWindow,
   });
 
-  if (host) {
+  // The player-frame branch has its own postMessage bridge; answering the
+  // popup from an iframe would race the top frame's response.
+  if (host && !host.frame) {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!message || typeof message.type !== 'string') return false;
 
       if (message.type === 'speedkeys:get-state') {
-        host.ready.then(() => {
+        host.ready.then(async () => {
           const state = host.app.getState();
           sendResponse({
             ok: true,
@@ -27,10 +29,13 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
               accent: host.site.accent,
               onAccent: host.site.onAccent,
             },
+            binge: Array.isArray(host.site.binge) ? host.site.binge : [],
             rate: state.rate,
             settings: state.settings,
             active: state.active,
+            video: state.video,
             enabled: state.enabled,
+            skippable: state.skippable,
           });
         });
         return true;
@@ -53,18 +58,16 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
       }
 
       if (message.type === 'speedkeys:skip') {
-        host.ready.then(() => {
-          try {
-            const result = host.app.manualSkip();
+        host.ready
+          .then(() => host.skip(typeof message.kind === 'string' ? message.kind : ''))
+          .then((result) => {
             sendResponse({
               ok: true,
               skipped: Boolean(result),
               kind: result?.kind ?? null,
             });
-          } catch {
-            sendResponse({ ok: false });
-          }
-        });
+          })
+          .catch(() => sendResponse({ ok: false, skipped: false }));
         return true;
       }
 

@@ -1,41 +1,45 @@
-# Chrome Web Store prep — Speed Keys Studio
+# Chrome Web Store prep — BingeKit
 
 ## Listing
 
-**Name:** Speed Keys Studio  
+**Name:** BingeKit  
 **Short description (132 chars max):**  
-A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Presets, fine steps, and synced settings.
+Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay in sync.
 
 **Category:** Productivity  
 **Language:** English
 
 **Detailed description:**
 
-Speed Keys Studio puts playback speed where you can see it.
+BingeKit puts playback speed and the site's own skip buttons where you can see them.
 
-Open the compact pill on Netflix, Crunchyroll, Prime Video, or YouTube and get a draggable dock with presets, a slider, fine `0.05×` steps, and one-click reset. Keyboard users can keep the dock collapsed and use `+`, `-`, and `0`; the current speed stays visible in the pill.
+Open the compact pill on Netflix, Crunchyroll, Prime Video, or YouTube and get a draggable dock with presets, a slider, fine `0.05×` steps, and one-click reset. Binge automation can click the site's own **Skip intro**, **Skip recap**, **Skip credits**, **Next episode**, and **"still watching"** controls, each with its own switch, and matches localized labels in nine UI languages.
 
 - `+` / numpad `+` / `=` speed up
 - `-` / numpad `-` / `_` slow down
 - `0` resets to `1×`
+- `S` clicks the visible skip control now
+- `J` / `L` jump ±10 seconds (except YouTube, which has its own)
 - Range `0.25×` to `4×`
 - Pitch correction keeps voices natural
 - The speed is restored after reloads and episode changes
 - Subtitles stay in sync because the player renders them from the video clock
-- Per-site on/off, step size, dock visibility, and start-collapsed preferences
+- Crunchyroll's cross-origin Vilos player is supported through a narrow frame bridge
+- Per-site on/off, step size, dock visibility, start-collapsed, binge, and player preferences
+- Opt-in Netflix household-check workaround, off by default, reachable on any Netflix page
 - Extension settings sync with `chrome.storage.sync`
 
 No analytics. No accounts. No remote code. Settings and speed stay in your browser.
 
 ## Single purpose
 
-Change the playback speed of HTML5 video players on supported streaming sites and provide a visible speed control with persistent preferences.
+Change the playback speed of HTML5 video players on supported streaming sites and provide visible speed and binge controls with persistent preferences.
 
 ## Permissions justification
 
 | Permission | Why it is needed |
 | --- | --- |
-| `storage` | Saves the user's step size, dock visibility, start-collapsed preference, per-site switches, and dock position. In the extension these preferences sync with `chrome.storage.sync`. |
+| `storage` | Saves the user's step size, dock visibility, start-collapsed preference, per-site switches, binge/player switches, household preference, and dock position. In the extension these preferences sync with `chrome.storage.sync`. |
 
 The popup talks only to the content scripts declared for the four supported sites; it requests no additional tab or host permission.
 
@@ -45,10 +49,11 @@ Content scripts are limited to:
 
 - `https://www.netflix.com/*`
 - `https://www.crunchyroll.com/*`
+- `https://static.crunchyroll.com/*` (the Vilos player frame only)
 - `https://www.primevideo.com/*`
 - `https://www.youtube.com/*`
 
-They need host access to find the page's `<video>` element, change its playback rate, and render the dock. The extension does not read page content beyond the video element, its dimensions, and the player container needed to locate it.
+They need host access to find the page's `<video>` element, change its playback rate, click the site's own skip controls, and render the dock. The extension does not read page content beyond the video element, its dimensions, skip controls, and the player container needed to locate them. On the Crunchyroll player frame it does not render a dock; it only relays speed, skip, and seek commands to the top page.
 
 ## Data use / privacy
 
@@ -79,13 +84,15 @@ They need host access to find the page's `<video>` element, change its playback 
 3. Confirm the speed pill appears below the YouTube header.
 4. Press `+` and confirm the video's playback rate increases; press `0` to reset.
 5. Click the pill, choose a preset, and move the slider.
-6. Open the extension popup; confirm it shows YouTube, the current speed, and the site toggle.
+6. Open the extension popup; confirm it shows YouTube, the current speed, the site toggle, and that the skip action says "Nothing to skip" (YouTube has no skip controls).
 7. Open the options page and change the step size; reload the video tab and confirm it persists.
+8. On a Netflix page (browse or watch), open the popup or dock and confirm the **Netflix household** switch is present and off by default.
 
 No login is required for the YouTube test. Netflix, Crunchyroll, and Prime Video need the reviewer's own account.
 
 ## Version history
 
+- **3.0.0** — BingeKit rename. Multilingual skip matching, expanded skip-control discovery, Crunchyroll cross-origin player support, Netflix household switch on ordinary pages and in the popup, popup binge controls, YouTube wheel volume, Netflix double-click fullscreen.
 - **2.0.0** — Initial store candidate. Dock, presets, slider, settings, YouTube support, popup/options, synced preferences.
 
 ## Pre-publish checklist
@@ -94,7 +101,7 @@ No login is required for the YouTube test. Netflix, Crunchyroll, and Prime Video
 - [x] Icons exist at 16/48/128
 - [x] No remote code or `eval`
 - [x] Permissions limited to `storage`
-- [x] Host access limited to four sites
+- [x] Host access limited to the four sites plus Crunchyroll's player frame
 - [x] Privacy policy drafted
 - [x] Store listing copy drafted
 - [ ] Privacy policy published at a public URL

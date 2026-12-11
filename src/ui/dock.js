@@ -1,6 +1,8 @@
 'use strict';
 
 function createDockModule() {
+  const BRAND = 'BingeKit';
+
   function createDock({
     site,
     settings,
@@ -23,6 +25,7 @@ function createDockModule() {
     let currentRate = rateModule.clampRate(rate);
     let enabled = true;
     let active = false;
+    let hasVideo = true;
     let collapsed = Boolean(settings.startCollapsed);
     let flashing = false;
     let flashTimer = 0;
@@ -95,7 +98,7 @@ function createDockModule() {
         {
           type: 'button',
           className: 'sk-grip',
-          'aria-label': 'Move Speed Keys. Use arrow keys to move.',
+          'aria-label': `Move ${BRAND}. Use arrow keys to move.`,
         },
         [svg],
       );
@@ -112,7 +115,12 @@ function createDockModule() {
 
     const root = element('div', {
       className: 'sk-root',
-      dataset: { collapsed: String(collapsed), visible: 'false', flash: 'false' },
+      dataset: {
+        collapsed: String(collapsed),
+        visible: 'false',
+        flash: 'false',
+        video: 'true',
+      },
     });
     root.style.setProperty('--sk-accent', site.accent || '#e50914');
     root.style.setProperty('--sk-on-accent', site.onAccent || '#ffffff');
@@ -121,6 +129,7 @@ function createDockModule() {
       className: 'sk-pill-rate',
       text: rateModule.formatRate(currentRate),
     });
+
     const chevron = element('span', { className: 'sk-chevron', text: '⌄', 'aria-hidden': 'true' });
     const pillMain = element(
       'button',
@@ -200,7 +209,7 @@ function createDockModule() {
     const settingsToggle = element('button', {
       type: 'button',
       className: 'sk-icon sk-settings-toggle',
-      'aria-label': 'Speed Keys settings',
+      'aria-label': `${BRAND} settings`,
       'aria-expanded': 'false',
       'aria-controls': 'sk-settings',
       text: '⚙',
@@ -335,34 +344,38 @@ function createDockModule() {
         );
       }
 
-      if (site.id === 'netflix') {
-        const input = element('input', {
-          type: 'checkbox',
-          id: 'sk-household-bypass',
-          checked: currentSettings.householdBypass === true,
-        });
-        input.addEventListener('change', () => {
-          onSettingsChange({ householdBypass: input.checked });
-        });
-        checkboxInputs.set('sk-household-bypass', input);
-
-        groups.push(
-          element('details', { className: 'sk-group' }, [
-            element('summary', { text: 'Netflix' }),
-            element('label', { className: 'sk-field' }, [
-              element('span', { text: 'Skip household check' }),
-              input,
-            ]),
-            element('p', {
-              className: 'sk-group-note',
-              text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
-            }),
-          ]),
-        );
-      }
-
       return groups;
     }
+
+    function buildHouseholdControl() {
+      if (site.household !== true) return null;
+
+      const input = element('input', {
+        type: 'checkbox',
+        id: 'sk-household-bypass',
+        checked: currentSettings.householdBypass === true,
+      });
+      input.addEventListener('change', () => {
+        onSettingsChange({ householdBypass: input.checked });
+      });
+      checkboxInputs.set('sk-household-bypass', input);
+
+      // Kept outside the settings drawer and collapsible groups: on ordinary
+      // Netflix pages this is the main reason to open the dock.
+      return element('div', { className: 'sk-household' }, [
+        element('div', { className: 'sk-group-title', text: 'Netflix household' }),
+        element('label', { className: 'sk-field' }, [
+          element('span', { text: 'Skip household check' }),
+          input,
+        ]),
+        element('p', {
+          className: 'sk-group-note sk-household-note',
+          text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
+        }),
+      ]);
+    }
+
+    const householdControl = buildHouseholdControl();
 
     const closeSettings = element('button', {
       type: 'button',
@@ -370,26 +383,30 @@ function createDockModule() {
       text: 'Close',
     });
 
+    const playbackFields = element('div', { className: 'sk-fields' }, [
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: `Enable on ${site.label}` }),
+        siteEnabledInput,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Key step' }),
+        stepSelect,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Show speed dock' }),
+        showDockInput,
+      ]),
+      element('label', { className: 'sk-field' }, [
+        element('span', { text: 'Start collapsed' }),
+        startCollapsedInput,
+      ]),
+    ]);
+
     const settingsPanel = element(
       'div',
       { className: 'sk-settings', id: 'sk-settings', hidden: true },
       [
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: `Enable on ${site.label}` }),
-          siteEnabledInput,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Key step' }),
-          stepSelect,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Show speed dock' }),
-          showDockInput,
-        ]),
-        element('label', { className: 'sk-field' }, [
-          element('span', { text: 'Start collapsed' }),
-          startCollapsedInput,
-        ]),
+        playbackFields,
         ...buildBingeGroups(),
         element('div', { className: 'sk-settings-actions' }, [
           resetSettings,
@@ -421,7 +438,7 @@ function createDockModule() {
 
     const siteLabel = element('span', { className: 'sk-site', text: site.label });
     const title = element('div', { className: 'sk-title' }, [
-      element('span', { text: 'Speed Keys' }),
+      element('span', { text: BRAND }),
       siteLabel,
     ]);
 
@@ -457,7 +474,18 @@ function createDockModule() {
         'aria-label': 'Playback speed controls',
         hidden: collapsed,
       },
-      [header, readout, slider, presets, actions, settingsPanel, footer, live, liveAction],
+      [
+        header,
+        readout,
+        slider,
+        presets,
+        actions,
+        householdControl,
+        settingsPanel,
+        footer,
+        live,
+        liveAction,
+      ],
     );
 
     root.append(pill, panel);
@@ -506,28 +534,45 @@ function createDockModule() {
     }
 
     function renderVisibility() {
-      const persistent = active && (currentSettings.showDock || !enabled);
-      const transient = active && (flashing || settingsOpen());
+      // On a video page the dock follows the existing show/flash rules. On a
+      // page with no video (Netflix browse, settings, errors) the dock is not
+      // bingeing anything, so keep the pill reachable — that is where the
+      // household switch lives.
+      const videoMode = hasVideo;
+      const householdReachable = site.household === true;
+      const persistent = videoMode
+        ? active && (currentSettings.showDock || !enabled)
+        : householdReachable;
+      const transient = videoMode && active && (flashing || settingsOpen());
       const visible = persistent || transient;
 
       host.style.display = visible ? 'block' : 'none';
       root.dataset.visible = String(visible);
 
+      // On a video page the household switch lives in the settings drawer; on
+      // a page without a video it is promoted so it stays one click away.
+      if (householdControl) householdControl.hidden = videoMode && !settingsOpen();
+
       if (visible) applyPosition(currentSettings.position);
+    }
+
+    function renderPillLabel() {
+      const stateLabel = !hasVideo
+        ? `${BRAND} on ${site.label}`
+        : enabled
+          ? `Playback speed ${Number(currentRate.toFixed(2))} times`
+          : `${BRAND} is off for ${site.label}`;
+      pillMain.setAttribute(
+        'aria-label',
+        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
+      );
     }
 
     function renderCollapsed() {
       panel.hidden = collapsed;
       root.dataset.collapsed = String(collapsed);
       pillMain.setAttribute('aria-expanded', String(!collapsed));
-
-      const stateLabel = enabled
-        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
-        : `Speed Keys is off for ${site.label}`;
-      pillMain.setAttribute(
-        'aria-label',
-        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
-      );
+      renderPillLabel();
     }
 
     function expand() {
@@ -573,21 +618,26 @@ function createDockModule() {
     }
 
     function renderRate() {
-      const text = enabled ? rateModule.formatRate(currentRate) : 'Off';
-      pillRate.textContent = text;
-      panelRate.textContent = text;
+      pillRate.textContent = !hasVideo
+        ? site.label
+        : enabled
+          ? rateModule.formatRate(currentRate)
+          : 'Off';
+      panelRate.textContent = !hasVideo
+        ? '—'
+        : enabled
+          ? rateModule.formatRate(currentRate)
+          : 'Off';
       slider.setAttribute(
         'aria-valuetext',
-        enabled ? `${Number(currentRate.toFixed(2))} times speed` : 'Speed Keys is off',
+        !hasVideo
+          ? 'No video on this page'
+          : enabled
+            ? `${Number(currentRate.toFixed(2))} times speed`
+            : `${BRAND} is off`,
       );
 
-      const stateLabel = enabled
-        ? `Playback speed ${Number(currentRate.toFixed(2))} times`
-        : `Speed Keys is off for ${site.label}`;
-      pillMain.setAttribute(
-        'aria-label',
-        `${stateLabel}. ${collapsed ? 'Expand' : 'Collapse'} controls.`,
-      );
+      renderPillLabel();
     }
 
     function updateRate(value) {
@@ -611,17 +661,19 @@ function createDockModule() {
     function renderEnabledState() {
       root.dataset.enabled = String(enabled);
 
-      const disabled = !enabled;
-      for (const button of presetButtons.values()) button.disabled = disabled;
-      minus.disabled = disabled;
-      reset.disabled = disabled;
-      plus.disabled = disabled;
-      slider.disabled = disabled;
+      const rateDisabled = !enabled || !hasVideo;
+      for (const button of presetButtons.values()) button.disabled = rateDisabled;
+      minus.disabled = rateDisabled;
+      reset.disabled = rateDisabled;
+      plus.disabled = rateDisabled;
+      slider.disabled = rateDisabled;
       siteEnabledInput.checked = enabled;
 
-      hint.textContent = enabled
-        ? 'subtitles in sync'
-        : `Speed Keys is off for ${site.label}.`;
+      hint.textContent = !hasVideo
+        ? 'Open a video to change speed.'
+        : enabled
+          ? 'subtitles in sync'
+          : `${BRAND} is off for ${site.label}.`;
 
       updateRate(currentRate);
     }
@@ -696,6 +748,15 @@ function createDockModule() {
         cancel(flashTimer);
         cancel(collapseTimer);
       }
+      renderVisibility();
+    }
+
+    function setVideo(value) {
+      const next = Boolean(value);
+      if (next === hasVideo) return;
+      hasVideo = next;
+      root.dataset.video = String(hasVideo);
+      renderEnabledState();
       renderVisibility();
     }
 
@@ -790,7 +851,7 @@ function createDockModule() {
 
       if (state.moved && state.last) {
         onSettingsChange({ position: state.last });
-        live.textContent = 'Speed Keys moved';
+        live.textContent = `${BRAND} moved`;
       }
     }
 
@@ -819,7 +880,7 @@ function createDockModule() {
       host.style.left = `${next.x}px`;
       host.style.top = `${next.y}px`;
       queuePositionSave(next);
-      live.textContent = 'Speed Keys moved';
+      live.textContent = `${BRAND} moved`;
     }
 
     slider.addEventListener('input', () => {
@@ -879,6 +940,7 @@ function createDockModule() {
       setSettings,
       setEnabled,
       setActive,
+      setVideo,
       expand,
       collapse,
       getRate() {

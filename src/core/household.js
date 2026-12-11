@@ -82,6 +82,26 @@ function createHouseholdModule() {
     return patched;
   }
 
+  const HOUSEHOLD_MIRROR_KEY = 'speed-keys:household';
+
+  // Read the opt-in flag from the page-side hooks. The dataset is set by the
+  // content script once settings load; the localStorage mirror is written on
+  // the previous page too, so the very first Netflix GraphQL request of a new
+  // page can already see the preference.
+  function readHouseholdFlag({ doc, storage } = {}) {
+    try {
+      if (doc?.documentElement?.dataset?.speedKeysHousehold === 'on') return true;
+    } catch {
+      // Fall through to storage.
+    }
+
+    try {
+      return storage?.getItem?.(HOUSEHOLD_MIRROR_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
   function install({ win, doc, isEnabled } = {}) {
     void doc;
 
@@ -201,7 +221,14 @@ function createHouseholdModule() {
     return { installed: true, fetch: fetchPatched, xhr: xhrPatched };
   }
 
-  return { HOUSEHOLD_FIELDS, isNetflixGraphQL, transformHouseholdPayload, install };
+  return {
+    HOUSEHOLD_FIELDS,
+    HOUSEHOLD_MIRROR_KEY,
+    isNetflixGraphQL,
+    transformHouseholdPayload,
+    readHouseholdFlag,
+    install,
+  };
 }
 
 if (typeof module !== 'undefined' && module.exports) {

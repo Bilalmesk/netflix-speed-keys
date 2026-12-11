@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#070a12" />
-    <title>Speed Keys Studio — playback speed for four streaming players</title>
+    <title>BingeKit — speed, skip, and binge controls for four streaming players</title>
     <meta
       name="description"
       content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change the pace; the captions keep up. Userscript and Chrome extension."
     />
-    <meta name="author" content="Speed Keys Studio" />
+    <meta name="author" content="BingeKit" />
     <link rel="canonical" href="https://bilalmesk.github.io/netflix-speed-keys/" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Speed Keys Studio" />
-    <meta property="og:title" content="Speed Keys Studio — watch at your speed" />
+    <meta property="og:site_name" content="BingeKit" />
+    <meta property="og:title" content="BingeKit — watch at your speed" />
     <meta
       property="og:description"
       content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay on the video clock."
@@ -28,7 +28,7 @@
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="800" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Speed Keys Studio — watch at your speed" />
+    <meta name="twitter:title" content="BingeKit — watch at your speed" />
     <meta
       name="twitter:description"
       content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay on the video clock."
@@ -55,12 +55,12 @@
 
     <header class="site-header">
       <div class="shell header-inner">
-        <a class="brand" href="/" aria-label="Speed Keys Studio home">
+        <a class="brand" href="/" aria-label="BingeKit home">
           <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
             <path d="M4 8h9M4 14h13M4 20h8" />
             <path d="M21 8l5 6-5 6" />
           </svg>
-          <span class="brand-name">Speed Keys<span class="brand-studio">Studio</span></span>
+          <span class="brand-name">Binge<span class="brand-studio">Kit</span></span>
         </a>
 
         <nav class="site-nav" aria-label="Primary">
@@ -76,7 +76,7 @@
             href="https://github.com/Bilalmesk/netflix-speed-keys"
             target="_blank"
             rel="noreferrer"
-            aria-label="Speed Keys Studio on GitHub"
+            aria-label="BingeKit on GitHub"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -95,7 +95,7 @@
           <div class="hero-copy">
             <p class="version-line">
               <span class="status-dot" aria-hidden="true"></span>
-              <span>v2.1</span>
+              <span>v3.0</span>
               <span class="slash" aria-hidden="true">/</span>
               <span>binge kit</span>
               <span class="slash" aria-hidden="true">/</span>
@@ -112,7 +112,7 @@
             <div class="hero-actions">
               <a
                 class="button"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.1.0/netflix-speed.user.js"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.0/netflix-speed.user.js"
                 download
               >
                 Get the userscript
@@ -149,7 +149,7 @@
               class="demo-frame"
               id="demo"
               role="group"
-              aria-label="Interactive Speed Keys dock demo"
+              aria-label="Interactive BingeKit dock demo"
               aria-describedby="demo-hint"
               tabindex="0"
             >
@@ -181,7 +181,7 @@
 
               <div class="demo-dock" aria-label="Demo playback speed controls">
                 <div class="dock-head">
-                  <span class="dock-title">Speed Keys <span class="dock-site">YouTube</span></span>
+                  <span class="dock-title">BingeKit <span class="dock-site">YouTube</span></span>
                   <span class="dock-state">open</span>
                 </div>
 
@@ -276,7 +276,7 @@
             <figure class="state">
               <div class="state-visual state-visual--open" aria-hidden="true">
                 <div class="mini-panel">
-                  <div class="mini-panel-head"><span>Speed Keys</span><span class="mini-site">YouTube</span></div>
+                  <div class="mini-panel-head"><span>BingeKit</span><span class="mini-site">YouTube</span></div>
                   <div class="mini-panel-rate">1.5×</div>
                   <div class="mini-slider"><span></span></div>
                   <div class="mini-presets"><i></i><i></i><i class="is-active"></i><i></i></div>
@@ -490,7 +490,7 @@
               </ol>
               <a
                 class="button button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.1.0/netflix-speed.user.js"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.0/netflix-speed.user.js"
                 download
               >
                 Download userscript
@@ -516,7 +516,7 @@
               </ol>
               <a
                 class="button button--outline button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v2.1.0/speed-keys-studio-2.1.0.zip"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.0/bingekit-3.0.0.zip"
                 download
               >
                 Download extension
@@ -532,7 +532,7 @@
 
           <p class="install-footnote">
             Install one, not both. Both control the same video element.
-            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v2.1.0" target="_blank" rel="noreferrer">View the release notes</a>.
+            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.0" target="_blank" rel="noreferrer">View the release notes</a>.
           </p>
         </div>
       </section>
@@ -620,24 +620,24 @@
     <footer class="site-footer">
       <div class="shell footer-grid">
         <div class="footer-brand">
-          <a class="brand" href="/" aria-label="Speed Keys Studio home">
+          <a class="brand" href="/" aria-label="BingeKit home">
             <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
               <path d="M4 8h9M4 14h13M4 20h8" />
               <path d="M21 8l5 6-5 6" />
             </svg>
-            <span class="brand-name">Speed Keys<span class="brand-studio">Studio</span></span>
+            <span class="brand-name">Binge<span class="brand-studio">Kit</span></span>
           </a>
           <p>A speed dock for people who watch closely.</p>
         </div>
 
         <nav class="footer-nav" aria-label="Footer">
           <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">GitHub</a>
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v2.1.0" target="_blank" rel="noreferrer">Release</a>
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.0" target="_blank" rel="noreferrer">Release</a>
           <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a>
           <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
         </nav>
 
-        <p class="footer-meta">v2.1.0 <span aria-hidden="true">/</span> no trackers</p>
+        <p class="footer-meta">v3.0.0 <span aria-hidden="true">/</span> no trackers</p>
       </div>
     </footer>
 

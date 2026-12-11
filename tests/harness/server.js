@@ -44,5 +44,5 @@ const server = http.createServer((request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Speed Keys harness listening on http://${host}:${port}`);
+  console.log(`BingeKit harness listening on http://${host}:${port}`);
 });

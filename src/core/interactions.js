@@ -105,11 +105,27 @@ function createInteractionsModule() {
       }
     }
 
+    function isInteractiveTarget(target) {
+      if (!target || typeof target.closest !== 'function') return false;
+      try {
+        return Boolean(
+          target.closest(
+            'button, a, input, select, textarea, [role="button"], [role="link"], [contenteditable="true"]',
+          ),
+        );
+      } catch {
+        return false;
+      }
+    }
+
     function handleDblClick(event) {
       try {
         if (!isEnabled?.()) return;
         if (!fullscreenEnabled()) return;
         if (event.defaultPrevented) return;
+        // Player controls own their double-clicks; hijacking them would break
+        // the site's own buttons and skip controls.
+        if (isInteractiveTarget(event.target)) return;
 
         const video = getVideo?.();
         if (!video) return;
@@ -119,6 +135,7 @@ function createInteractionsModule() {
 
         const active = doc.fullscreenElement || doc.webkitFullscreenElement;
         event.preventDefault();
+        event.stopPropagation?.();
 
         if (active) {
           doc.exitFullscreen?.();

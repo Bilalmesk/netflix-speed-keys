@@ -107,6 +107,8 @@ function createStylesModule() {
       letter-spacing: -0.01em;
     }
 
+
+
     .sk-chevron {
       color: var(--sk-muted);
       font-size: 10px;
@@ -449,6 +451,15 @@ function createStylesModule() {
       margin-bottom: 4px;
     }
 
+    .sk-group-title {
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      color: var(--sk-text);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
     .sk-group .sk-field {
       margin-left: 18px;
     }
@@ -458,6 +469,17 @@ function createStylesModule() {
       color: var(--sk-muted);
       font-size: 10px;
       line-height: 1.45;
+    }
+
+    .sk-household {
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid var(--sk-line);
+    }
+
+    .sk-household .sk-field,
+    .sk-household .sk-group-note {
+      margin-left: 0;
     }
 
     .sk-root[data-flash="true"] .sk-pill,

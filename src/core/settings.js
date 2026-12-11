@@ -27,7 +27,7 @@ function createSettingsModule() {
     }),
     householdBypass: false,
     position: Object.freeze({ x: null, y: null }),
-    version: 3,
+    version: 4,
   });
 
   function normalizePosition(raw) {
@@ -83,7 +83,7 @@ function createSettingsModule() {
           ? source.householdBypass
           : DEFAULT_SETTINGS.householdBypass,
       position: normalizePosition(source.position),
-      version: 3,
+      version: 4,
     };
   }
 

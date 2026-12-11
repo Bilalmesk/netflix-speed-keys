@@ -12,17 +12,50 @@ const videos = createVideoHostModule();
 const bingeModule = createBingeModule();
 const interactionsModule = createInteractionsModule();
 
-const site = Object.freeze({
-  id: 'test',
-  label: 'Test Site',
-  accent: '#7c3aed',
-  onAccent: '#ffffff',
-  videoStrategy: 'largest',
-  isWatchPath: () => true,
-  playerContainer: 'main',
-  binge: Object.freeze(['intro', 'recap', 'next']),
-  interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
+const params = new URLSearchParams(harnessWindow.location?.search || '');
+
+const SITE_PRESETS = Object.freeze({
+  test: {
+    id: 'test',
+    label: 'Test Site',
+    accent: '#7c3aed',
+    onAccent: '#ffffff',
+    videoStrategy: 'largest',
+    isWatchPath: () => true,
+    playerContainer: 'main',
+    binge: ['intro', 'recap', 'next'],
+    interactions: { wheelVolume: true, doubleClickFullscreen: true },
+  },
+  netflix: {
+    id: 'netflix',
+    label: 'Netflix',
+    accent: '#e50914',
+    onAccent: '#ffffff',
+    videoStrategy: 'largest',
+    isWatchPath: () => true,
+    playerContainer: 'main',
+    binge: ['intro', 'recap', 'next', 'stillWatching'],
+    interactions: { wheelVolume: true, doubleClickFullscreen: true },
+    household: true,
+  },
+  youtube: {
+    id: 'youtube',
+    label: 'YouTube',
+    accent: '#ff0000',
+    onAccent: '#111318',
+    videoStrategy: 'largest',
+    isWatchPath: () => true,
+    playerContainer: 'main',
+    binge: [],
+    interactions: { wheelVolume: true, doubleClickFullscreen: false },
+  },
 });
+
+const site = Object.freeze(SITE_PRESETS[params.get('site')] ?? SITE_PRESETS.test);
+
+if (params.has('novideo')) {
+  document.getElementById('video')?.remove();
+}
 
 const settingsStore = stores.createLocalStore(
   harnessWindow.localStorage,

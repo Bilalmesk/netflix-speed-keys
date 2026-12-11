@@ -26,6 +26,15 @@ test('detects Crunchyroll hosts with a locale prefix', () => {
   assert.equal(site.isWatchPath('/discover'), false);
 });
 
+test('treats the cross-origin Crunchyroll Vilos frame as a player', () => {
+  const site = sites.detectSite('static.crunchyroll.com', '/vilos-v2/web/vilos.html');
+  assert.equal(site.id, 'crunchyroll');
+  assert.equal(site.isWatchPath('/vilos-v2/web/vilos.html'), true);
+  assert.equal(sites.isPlayerFrameHost('static.crunchyroll.com'), true);
+  assert.equal(sites.isPlayerFrameHost('www.crunchyroll.com'), false);
+  assert.equal(sites.isPlayerFrameHost('evil.example.com'), false);
+});
+
 test('detects Prime Video hosts and uses the player root strategy', () => {
   const site = sites.detectSite('www.primevideo.com', '/detail/0ABC');
   assert.equal(site.id, 'primevideo');
@@ -59,16 +68,19 @@ test('exposes exactly four supported sites', () => {
   ]);
 });
 
-test('per-site binge and interaction capabilities match the v2.1 matrix', () => {
+test('per-site binge and interaction capabilities match the v3 matrix', () => {
   assert.deepEqual(sites.SITES.netflix.binge, ['intro', 'recap', 'next', 'stillWatching']);
   assert.equal(sites.SITES.netflix.playerContainer, '.watch-video');
+  assert.equal(sites.SITES.netflix.household, true);
+  assert.ok(sites.SITES.netflix.skipSelector.includes('[data-uia*="skip" i]'));
   assert.deepEqual(sites.SITES.netflix.interactions, {
     wheelVolume: true,
-    doubleClickFullscreen: false,
+    doubleClickFullscreen: true,
   });
 
   assert.deepEqual(sites.SITES.crunchyroll.binge, ['intro', 'credits', 'next']);
   assert.equal(sites.SITES.crunchyroll.playerContainer, '#vilos-player');
+  assert.ok(sites.SITES.crunchyroll.skipSelector.includes('#skip_button'));
   assert.deepEqual(sites.SITES.crunchyroll.interactions, {
     wheelVolume: true,
     doubleClickFullscreen: true,
@@ -82,6 +94,7 @@ test('per-site binge and interaction capabilities match the v2.1 matrix', () => 
     'stillWatching',
   ]);
   assert.equal(sites.SITES.primevideo.playerContainer, '#dv-web-player');
+  assert.ok(sites.SITES.primevideo.skipSelector.includes('skipelement'));
   assert.deepEqual(sites.SITES.primevideo.interactions, {
     wheelVolume: true,
     doubleClickFullscreen: true,
@@ -90,7 +103,7 @@ test('per-site binge and interaction capabilities match the v2.1 matrix', () => 
   assert.deepEqual(sites.SITES.youtube.binge, []);
   assert.equal(sites.SITES.youtube.playerContainer, '#movie_player');
   assert.deepEqual(sites.SITES.youtube.interactions, {
-    wheelVolume: false,
+    wheelVolume: true,
     doubleClickFullscreen: false,
   });
 });

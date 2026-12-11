@@ -15,15 +15,14 @@
   globalThis.__speedKeysHouseholdHostStarted = true;
 
   try {
-    createHouseholdModule().install({
+    const household = createHouseholdModule();
+    household.install({
       win: globalThis,
-      isEnabled: () => {
-        try {
-          return document.documentElement?.dataset?.speedKeysHousehold === 'on';
-        } catch {
-          return false;
-        }
-      },
+      isEnabled: () =>
+        household.readHouseholdFlag({
+          doc: document,
+          storage: globalThis.localStorage,
+        }),
     });
   } catch {
     // Never break the page: the helper is opt-in and best-effort.

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Speed Keys Studio</title>
+    <title>BingeKit</title>
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
@@ -12,13 +12,13 @@
       <header class="popup-header">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true"></span>
-          <span>Speed Keys</span>
+          <span id="brand-label">BingeKit</span>
         </div>
         <button
           id="options"
           type="button"
           class="icon-button"
-          aria-label="Open Speed Keys settings"
+          aria-label="Open BingeKit settings"
         >
           ⚙
         </button>
@@ -30,9 +30,7 @@
 
       <section id="unsupported" class="state" hidden>
         <h1>No supported player here</h1>
-        <p>
-          Open Netflix, Crunchyroll, Prime Video, or YouTube, then open Speed Keys again.
-        </p>
+        <p>Open Netflix, Crunchyroll, Prime Video, or YouTube, then open BingeKit again.</p>
         <p class="muted">If you just installed the extension, reload the video tab first.</p>
         <div class="state-actions">
           <button id="reload" type="button" class="secondary" hidden>Reload this tab</button>
@@ -65,7 +63,47 @@
           <span id="site-enabled-label">Enable on this site</span>
         </label>
 
-        <button id="skip-intro" type="button" class="secondary">Skip intro</button>
+        <button id="skip-action" type="button" class="skip-action" disabled>Nothing to skip</button>
+
+        <div id="netflix-panel" class="section-card" hidden>
+          <details>
+            <summary>Netflix household</summary>
+            <label class="toggle">
+              <input id="household" type="checkbox" />
+              <span>Skip the household check</span>
+            </label>
+            <p class="section-note">
+              Off by default. Patches Netflix's own GraphQL responses locally; nothing leaves this
+              page. Unofficial workaround, use at your own risk.
+            </p>
+          </details>
+        </div>
+
+        <div id="binge-panel" class="section-card" hidden>
+          <details>
+            <summary>Binge automation</summary>
+            <label class="toggle">
+              <input id="binge-intro" type="checkbox" />
+              <span>Skip intro</span>
+            </label>
+            <label class="toggle">
+              <input id="binge-recap" type="checkbox" />
+              <span>Skip recap</span>
+            </label>
+            <label class="toggle">
+              <input id="binge-credits" type="checkbox" />
+              <span>Skip credits</span>
+            </label>
+            <label class="toggle">
+              <input id="binge-next" type="checkbox" />
+              <span>Auto next episode</span>
+            </label>
+            <label class="toggle">
+              <input id="binge-still" type="checkbox" />
+              <span>Dismiss "still watching"</span>
+            </label>
+          </details>
+        </div>
 
         <p id="hint" class="hint">Subtitles follow the video clock.</p>
         <p id="status" class="status" role="status" aria-live="polite"></p>

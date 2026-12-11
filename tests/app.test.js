@@ -16,8 +16,14 @@ const apps = createAppModule();
 
 function createWindow() {
   const listeners = {};
+  const storage = new Map();
   return {
     listeners,
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => storage.set(key, String(value)),
+      removeItem: (key) => storage.delete(key),
+    },
     addEventListener(type, listener) {
       (listeners[type] ||= []).push(listener);
     },
@@ -194,14 +200,22 @@ test('an invalid stored settings object falls back to defaults', async () => {
 
 // --- v2.1 binge wiring ---
 
-function fakeBinge(results) {
+function fakeBinge(results, peekResult = null) {
   const scans = [];
+  const peeks = [];
   return {
     scans,
-    scan({ manual = false } = {}) {
-      scans.push({ manual });
+    peeks,
+    scan({ manual = false, kinds } = {}) {
+      const call = { manual };
+      if (kinds !== undefined) call.kinds = kinds;
+      scans.push(call);
       const next = results.shift();
       return next ?? null;
+    },
+    peek({ kinds } = {}) {
+      peeks.push({ kinds });
+      return peekResult;
     },
   };
 }
@@ -242,7 +256,7 @@ async function setupBinge(overrides = {}) {
   const win = createWindow();
   const doc = createDocument();
 
-  const binge = fakeBinge(overrides.scanResults ?? []);
+  const binge = fakeBinge(overrides.scanResults ?? [], overrides.peekResult ?? null);
   const interactionsFactory = createInteractionsSpy();
 
   const app = apps.createApp({
@@ -259,6 +273,8 @@ async function setupBinge(overrides = {}) {
     win,
     binge: overrides.noBinge ? null : binge,
     createInteractions: overrides.noInteractions ? null : interactionsFactory.createInteractions,
+    onStateChange: overrides.onStateChange,
+    remote: overrides.remote ?? null,
   });
 
   await app.start();
@@ -366,4 +382,130 @@ test('interactions are created on start with app context and attach/detach', asy
 
   app.stop();
   assert.deepEqual(interactionsFactory.calls.filter((c) => c === 'detach'), ['detach']);
+});
+
+// --- v3 household reachability and popup state ---
+
+test('syncDock mirrors the household flag to localStorage for early page requests', async () => {
+  const { app, win } = await setupBinge({
+    storedSettings: { householdBypass: true },
+  });
+
+  assert.equal(win.localStorage.getItem('speed-keys:household'), '1');
+
+  await app.updateSettings({ householdBypass: false });
+  assert.equal(win.localStorage.getItem('speed-keys:household'), '0');
+});
+
+test('the mirror stays off on non-Netflix sites', async () => {
+  const { win } = await setupBinge({
+    site: { id: 'youtube', label: 'YouTube', accent: '#ff0000', videoStrategy: 'largest' },
+    storedSettings: { householdBypass: true },
+  });
+
+  assert.equal(win.localStorage.getItem('speed-keys:household'), '0');
+});
+
+test('getState exposes the current skippable action for the popup', async () => {
+  const { app, binge } = await setupBinge({
+    peekResult: { kind: 'recap', label: 'Passer le résumé' },
+  });
+
+  const state = app.getState();
+  assert.deepEqual(state.skippable, { kind: 'recap', label: 'Passer le résumé' });
+  assert.ok(binge.peeks.length > 0);
+  assert.ok(binge.peeks.every((call) => Array.isArray(call.kinds)));
+});
+
+test('skipVisible clicks the reported action and announces it', async () => {
+  const { app, dock, binge } = await setupBinge({
+    peekResult: { kind: 'recap', label: 'Passer le résumé' },
+    scanResults: [{ kind: 'recap', label: 'Passer le résumé' }],
+  });
+
+  const result = app.skipVisible();
+  assert.equal(result.kind, 'recap');
+  assert.deepEqual(dock.notifies, ['Recap skipped']);
+  assert.deepEqual(dock.announcements, ['Recap skipped']);
+  assert.ok(binge.scans.every((call) => Array.isArray(call.kinds)));
+});
+
+test('state changes fire the host callback for the frame bridge', async () => {
+  const seen = [];
+  const { app } = await setupBinge({ onStateChange: (state) => seen.push(state) });
+
+  assert.ok(seen.length > 0, 'start publishes an initial state');
+  const before = seen.length;
+  await app.tickForTest();
+  assert.ok(seen.length > before, 'each tick publishes a heartbeat');
+});
+
+function fakeRemote({ active = true, rate = 1, skippable = null } = {}) {
+  const calls = [];
+  return {
+    calls,
+    hasPlayer: () => active,
+    state: () => ({ active, rate, skippable }),
+    setRate: (value) => {
+      calls.push({ type: 'set-rate', value });
+      rate = value;
+      return Promise.resolve({ ok: true, result: { rate: value } });
+    },
+    skip: (kind, kinds) => {
+      calls.push({ type: 'skip', kind, kinds });
+      return Promise.resolve({ ok: true, result: skippable ?? { kind: 'intro', label: 'Skip Intro' } });
+    },
+    seek: (seconds) => {
+      calls.push({ type: 'seek', seconds });
+      return Promise.resolve({ ok: true, result: { currentTime: seconds } });
+    },
+  };
+}
+
+test('a cross-origin remote player drives state, rate, and skip commands', async () => {
+  const remote = fakeRemote({
+    active: true,
+    rate: 1,
+    skippable: { kind: 'recap', label: 'Passer le résumé' },
+  });
+
+  const { app, win, dock } = await setupBinge({
+    site: { id: 'crunchyroll', label: 'Crunchyroll', accent: '#f47521', videoStrategy: 'largest' },
+    video: null,
+    remote,
+  });
+
+  assert.equal(app.getState().active, true);
+
+  const plus = keydown(win, { key: '+', code: 'Equal' });
+  assert.equal(plus.prevented, true);
+  assert.deepEqual(remote.calls.at(-1), { type: 'set-rate', value: 1.25 });
+  assert.equal(dock.updates.at(-1), 1.25);
+
+  app.manualSkip();
+  assert.deepEqual(remote.calls.at(-1), { type: 'skip', kind: 'manual', kinds: ['recap'] });
+  await Promise.resolve();
+  assert.deepEqual(dock.announcements, ['Recap skipped']);
+});
+
+test('auto-skip on a remote player respects the binge toggle', async () => {
+  const remote = fakeRemote({
+    skippable: { kind: 'credits', label: 'Skip Credits' },
+  });
+
+  const { app, dock } = await setupBinge({
+    site: { id: 'crunchyroll', label: 'Crunchyroll', accent: '#f47521', videoStrategy: 'largest' },
+    video: null,
+    remote,
+    storedSettings: { binge: { skipCredits: false } },
+  });
+
+  await app.tickForTest();
+  assert.equal(remote.calls.filter((call) => call.type === 'skip').length, 0);
+  assert.deepEqual(dock.notifies, []);
+
+  remote.calls.length = 0;
+  await app.updateSettings({ binge: { skipCredits: true } });
+  await app.tickForTest();
+  assert.deepEqual(remote.calls.at(-1), { type: 'skip', kind: 'auto', kinds: undefined });
 });

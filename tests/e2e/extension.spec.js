@@ -11,7 +11,55 @@ const EXTENSION_PATH = path.resolve(__dirname, '../../netflix-speed-extension');
 const SITE_HTML = fs.readFileSync(path.join(__dirname, '../harness/site.html'), 'utf8');
 const SITE_PORT = 4174;
 
-test.describe.configure({ mode: 'serial' });
+const CRUNCHYROLL_TOP_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Crunchyroll watch harness</title>
+    <style>
+      html, body { margin: 0; min-height: 100vh; background: #0b0b0f; color: #f1f1f1; font-family: system-ui, sans-serif; }
+      main { width: min(960px, calc(100% - 40px)); margin: 40px auto; }
+      iframe { display: block; width: 800px; height: 450px; border: 0; background: #000; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <iframe
+        id="vilos"
+        src="https://static.crunchyroll.com:${SITE_PORT}/vilos.html"
+        allow="autoplay; fullscreen"
+      ></iframe>
+      <p>The player runs in a cross-origin Vilos frame on static.crunchyroll.com.</p>
+    </main>
+  </body>
+</html>`;
+
+const VILOS_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vilos frame harness</title>
+    <style>
+      html, body { margin: 0; min-height: 100vh; background: #000; }
+      video { display: block; width: 100%; height: 100vh; }
+      #skip-credits {
+        position: fixed; right: 16px; bottom: 96px; z-index: 2147483000;
+        padding: 10px 16px; border: 0; border-radius: 6px; cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="video" muted playsinline></video>
+    <button id="skip-credits" type="button">Skip Credits</button>
+    <script>
+      document.getElementById('skip-credits').addEventListener('click', () => {
+        document.body.dataset.skipped = '1';
+      });
+    </script>
+  </body>
+</html>`;
+
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 let context;
 let profileDir;
@@ -27,7 +75,12 @@ test.beforeAll(async () => {
       extensions: [
         {
           name: 'subjectAltName',
-          altNames: [{ type: 2, value: 'www.youtube.com' }],
+          altNames: [
+            { type: 2, value: 'www.youtube.com' },
+            { type: 2, value: 'www.netflix.com' },
+            { type: 2, value: 'www.crunchyroll.com' },
+            { type: 2, value: 'static.crunchyroll.com' },
+          ],
         },
       ],
     },
@@ -36,9 +89,22 @@ test.beforeAll(async () => {
   siteServer = https.createServer(
     { key: pems.private, cert: pems.cert },
     (request, response) => {
-      if (request.url === '/watch' || request.url?.startsWith('/watch?')) {
+      const pathname = (request.url || '').split('?')[0];
+      const site = String(request.headers.host || '').split(':')[0];
+
+      if (pathname === '/vilos.html' && site === 'static.crunchyroll.com') {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        response.end(SITE_HTML);
+        response.end(VILOS_HTML);
+        return;
+      }
+
+      if (
+        pathname === '/watch' ||
+        pathname === '/browse' ||
+        pathname.startsWith('/watch/')
+      ) {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        response.end(site === 'www.crunchyroll.com' ? CRUNCHYROLL_TOP_HTML : SITE_HTML);
         return;
       }
 
@@ -58,7 +124,7 @@ test.beforeAll(async () => {
     args: [
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
-      '--host-resolver-rules=MAP www.youtube.com 127.0.0.1',
+      '--host-resolver-rules=MAP www.youtube.com 127.0.0.1, MAP www.netflix.com 127.0.0.1, MAP www.crunchyroll.com 127.0.0.1, MAP static.crunchyroll.com 127.0.0.1',
       '--ignore-certificate-errors',
     ],
   });
@@ -101,7 +167,7 @@ test('options page saves, persists, and resets settings', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
-  await expect(page.locator('.brand')).toContainText('Speed Keys Studio');
+  await expect(page.locator('.brand')).toContainText('BingeKit');
   await expect(page.locator('#step option')).toHaveCount(4);
 
   await page.selectOption('#step', '0.5');
@@ -138,7 +204,7 @@ test('popup explains when the active tab has no supported player', async () => {
   await expect(page.locator('#unsupported')).toBeVisible();
   await expect(page.locator('#supported')).toBeHidden();
   await expect(page.locator('#unsupported')).toContainText('No supported player here');
-  await expect(page.locator('#version')).toHaveText(/^v2\.1\.0$/);
+  await expect(page.locator('#version')).toHaveText(/^v3\.0\.0$/);
 
   await page.close();
 });
@@ -192,7 +258,7 @@ test('content script, popup messaging, and site toggle work on a supported page'
   await page.close();
 });
 
-test('popup skip button reports nothing to skip on the harness page', async () => {
+test('popup explains that the site has nothing to skip', async () => {
   const page = await context.newPage();
   await page.goto(`https://www.youtube.com:${SITE_PORT}/watch`);
   const dock = page.locator('#speed-keys-dock');
@@ -210,10 +276,140 @@ test('popup skip button reports nothing to skip on the harness page', async () =
   await popup.reload();
 
   await expect(popup.locator('#supported')).toBeVisible();
-  await expect(popup.locator('#skip-intro')).toBeVisible();
+  await expect(popup.locator('#brand-label')).toHaveText('BingeKit');
+  await expect(popup.locator('#skip-action')).toHaveText('Nothing to skip');
+  await expect(popup.locator('#skip-action')).toBeDisabled();
+  await expect(popup.locator('#netflix-panel')).toBeHidden();
+  await expect(popup.locator('#binge-panel')).toBeHidden();
 
-  await popup.locator('#skip-intro').click();
-  await expect(popup.locator('#status')).toHaveText('Nothing to skip');
+  await popup.close();
+  await page.close();
+});
+
+test('popup exposes Netflix household and binge controls outside watch pages', async () => {
+  const page = await context.newPage();
+  await page.goto(`https://www.netflix.com:${SITE_PORT}/browse`);
+  await expect(page.locator('#speed-keys-dock')).toBeVisible();
+
+  const cdp = await context.newCDPSession(page);
+  const popupPromise = context.waitForEvent('page', { timeout: 5_000 });
+  await cdp.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+    background: true,
+  });
+
+  const popup = await popupPromise;
+  await page.bringToFront();
+  await popup.reload();
+
+  await expect(popup.locator('#supported')).toBeVisible();
+  await expect(popup.locator('#site-label')).toHaveText('Netflix');
+  await expect(popup.locator('#netflix-panel')).toBeVisible();
+  await expect(popup.locator('#household')).not.toBeChecked();
+  await expect(popup.locator('#binge-next')).not.toBeChecked();
+
+  await popup.locator('#netflix-panel summary').click();
+  await popup.locator('#household').check();
+
+  await expect
+    .poll(async () => {
+      const stored = await popup.evaluate(() => chrome.storage.sync.get('speedKeysSettings'));
+      return stored.speedKeysSettings?.householdBypass;
+    })
+    .toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
+    .toBe('1');
+
+  await popup.locator('#binge-panel summary').click();
+  await popup.locator('#binge-next').check();
+  await expect
+    .poll(async () => {
+      const stored = await popup.evaluate(() => chrome.storage.sync.get('speedKeysSettings'));
+      return stored.speedKeysSettings?.binge?.nextEpisode;
+    })
+    .toBe(true);
+
+  await popup.locator('#household').uncheck();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
+    .toBe('0');
+
+  await popup.close();
+  await page.close();
+});
+
+test('Crunchyroll speed and skip bridge into the cross-origin Vilos frame', async () => {
+  const page = await context.newPage();
+  await page.goto(`https://www.crunchyroll.com:${SITE_PORT}/watch/G6VQ0GZQZ`);
+
+  const dock = page.locator('#speed-keys-dock');
+  await expect(dock).toBeVisible({ timeout: 10_000 });
+  await expect(dock.locator('.sk-pill-rate')).toHaveText('1×');
+
+  const frame = page.frames().find((item) => item.url().includes('static.crunchyroll.com'));
+  expect(frame).toBeTruthy();
+  await expect.poll(() => frame.evaluate(() => document.querySelector('video').playbackRate)).toBe(1);
+
+  await page.keyboard.press('+');
+  await expect.poll(() => frame.evaluate(() => document.querySelector('video').playbackRate)).toBe(1.25);
+  await expect(dock.locator('.sk-pill-rate')).toHaveText('1.25×');
+
+  const cdp = await context.newCDPSession(page);
+  const popupPromise = context.waitForEvent('page', { timeout: 5_000 });
+  await cdp.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+    background: true,
+  });
+
+  const popup = await popupPromise;
+  await page.bringToFront();
+  await popup.reload();
+
+  await expect(popup.locator('#site-label')).toHaveText('Crunchyroll');
+  await expect(popup.locator('#skip-action')).toHaveText('Skip credits');
+  await expect(popup.locator('#skip-action')).toBeEnabled();
+  await popup.locator('#skip-action').click();
+
+  await expect.poll(() => frame.evaluate(() => document.body.dataset.skipped)).toBe('1');
+  await expect(popup.locator('#status')).toHaveText('Skip credits');
+
+  await popup.close();
+  await page.close();
+});
+
+test('popup skip action names and clicks the visible action', async () => {
+  const page = await context.newPage();
+  await page.goto(`https://www.netflix.com:${SITE_PORT}/watch`);
+
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.id = 'next-episode';
+    button.textContent = 'Next Episode';
+    button.style.cssText =
+      'position: fixed; right: 16px; bottom: 120px; z-index: 2147483000; padding: 10px 16px;';
+    button.addEventListener('click', () => {
+      window.__nextClicked = (window.__nextClicked || 0) + 1;
+    });
+    document.body.append(button);
+  });
+
+  const cdp = await context.newCDPSession(page);
+  const popupPromise = context.waitForEvent('page', { timeout: 5_000 });
+  await cdp.send('Target.createTarget', {
+    url: `chrome-extension://${extensionId}/popup.html`,
+    background: true,
+  });
+
+  const popup = await popupPromise;
+  await page.bringToFront();
+  await popup.reload();
+
+  await expect(popup.locator('#skip-action')).toHaveText('Next episode');
+  await expect(popup.locator('#skip-action')).toBeEnabled();
+  await popup.locator('#skip-action').click();
+  await expect(popup.locator('#status')).toHaveText('Next episode');
+  await expect.poll(() => page.evaluate(() => window.__nextClicked)).toBe(1);
 
   await popup.close();
   await page.close();
@@ -223,6 +419,9 @@ test('options page exposes binge, player, and household cards that persist', asy
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
+  // Previous test changed the shared sync settings; start from defaults.
+  await page.locator('#reset').click();
+  await expect(page.locator('#binge-next')).not.toBeChecked();
   await expect(page.locator('#binge-skip-intro')).toBeChecked();
   await expect(page.locator('#binge-skip-recap')).toBeChecked();
   await expect(page.locator('#binge-skip-credits')).not.toBeChecked();

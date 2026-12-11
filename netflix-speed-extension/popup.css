@@ -193,6 +193,81 @@ body {
   flex: 1;
 }
 
+.skip-action {
+  width: 100%;
+  min-height: 36px;
+  margin: 6px 0 8px;
+  padding: 0 12px;
+  border: 1px solid var(--sk-accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sk-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.skip-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sk-accent) 16%, transparent);
+}
+
+.skip-action:disabled {
+  border-color: var(--sk-line);
+  color: var(--sk-muted);
+  cursor: default;
+}
+
+.section-card {
+  margin: 6px 0;
+  border: 1px solid var(--sk-line);
+  border-radius: 9px;
+  background: var(--sk-surface);
+}
+
+.section-card[hidden] {
+  display: none;
+}
+
+.section-card summary {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--sk-text);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.section-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.section-card summary::before {
+  content: '+';
+  width: 14px;
+  color: var(--sk-muted);
+}
+
+.section-card details[open] summary::before {
+  content: '−';
+}
+
+.section-card details[open] {
+  padding-bottom: 8px;
+}
+
+.section-card .toggle {
+  padding: 0 10px 0 24px;
+}
+
+.section-note {
+  margin: 2px 10px 0 24px;
+  color: var(--sk-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .toggle {
   display: flex;
   align-items: center;
@@ -200,6 +275,10 @@ body {
   min-height: 30px;
   color: var(--sk-muted);
   font-size: 12px;
+}
+
+.toggle[hidden] {
+  display: none;
 }
 
 .toggle input {

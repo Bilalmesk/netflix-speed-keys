@@ -1,12 +1,12 @@
-# Speed Keys Studio
+# BingeKit
 
-A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change speed from the keyboard or the dock; subtitles stay in sync because every player renders them from the video's own clock.
+A speed, skip, and binge dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change speed from the keyboard or the dock, auto-click the site's own skip buttons, and keep subtitles in sync because every player renders them from the video's own clock.
 
 [![CI](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml)
 
 **Website:** [bilalmesk.github.io/netflix-speed-keys](https://bilalmesk.github.io/netflix-speed-keys/)
 
-![Speed Keys dock](docs/screenshots/dock-expanded.png)
+![BingeKit dock](docs/screenshots/dock-expanded.png)
 
 ## What it does
 
@@ -16,11 +16,11 @@ A playback-speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change
 - **Player extras** — mouse-wheel volume and double-click fullscreen over the video.
 - **Real settings** — step size, show/hide the dock, start collapsed, per-site on/off, binge toggles, and player toggles.
 - **Four sites** — Netflix, Crunchyroll, Prime Video, YouTube.
-- **Extension popup** — current site and speed, presets, a one-click site toggle, and a **Skip intro** button.
+- **Extension popup** — current site and speed, presets, a one-click site toggle, a context-aware skip button, and binge/household toggles.
 - **Options page** — synced preferences in the extension; localStorage in the userscript.
 - **Subtitles untouched** — the dock changes `video.playbackRate`; captions follow the player clock automatically.
 - **Pitch correction** — voices stay natural instead of chipmunk-like.
-- **Rate guard** — if a player resets the speed internally, Speed Keys restores it.
+- **Rate guard** — if a player resets the speed internally, BingeKit restores it.
 
 | Key | Action |
 | --- | --- |
@@ -34,18 +34,20 @@ Range: `0.25×` to `4×`.
 
 ## Binge kit
 
-On a watch page, Speed Keys scans for the site's own skip buttons once per second and clicks them when their toggles are on (dock gear → **Binge**, or the extension options):
+On a watch page, BingeKit scans for the site's own skip buttons once per second and clicks them when their toggles are on (dock gear → **Binge**, the popup, or the extension options):
 
 - **Skip intro** (on by default), **Skip recap** (on), **Skip credits** (off), **Next episode** (off), and **Dismiss "still watching"** (on).
+- Skip labels are matched in the sites' UI languages (English, French, Spanish, German, Portuguese, Italian, Japanese, Korean, Chinese), including visible text, `aria-label`, and `data-uia`/`data-testid` hooks.
 - Only buttons the site itself renders are clicked — the script never sends network requests or fabricates playback events.
-- `S` skips the intro manually even when every binge toggle is off; the dock flashes **Intro skipped** (or **Nothing to skip**).
+- On Crunchyroll the Vilos player runs on `static.crunchyroll.com`; BingeKit runs a narrow bridge inside that frame so speed, skip, and seek work there too.
+- `S` clicks whichever skip control is visible even when every binge toggle is off; the dock flashes **Intro skipped** (or **Nothing to skip**).
 - `J`/`L` seek ±10 seconds. YouTube is deliberately excluded so its native `J`/`L` shortcuts stay untouched.
 
 ### Netflix household check (opt-in, off by default)
 
-Netflix sometimes blocks playback with a "streaming from another household" interstitial. Speed Keys Studio can patch the GraphQL responses that drive that interstitial — client-side, in your browser, only for `netflix.com/graphql` responses that carry the interstitial fields. Nothing is sent anywhere and no other traffic is touched.
+Netflix sometimes blocks playback with a "streaming from another household" interstitial. BingeKit can patch the GraphQL responses that drive that interstitial — client-side, in your browser, only for `netflix.com/graphql` responses that carry the interstitial fields. Nothing is sent anywhere and no other traffic is touched.
 
-> **Unofficial workaround.** It changes how Netflix's web player behaves and may conflict with Netflix's terms of service. Use at your own risk; enable it in the dock's **Netflix** group or the extension options.
+> **Unofficial workaround.** It changes how Netflix's web player behaves and may conflict with Netflix's terms of service. Use at your own risk; enable it from the dock (household switch), the popup, or the extension options. The setting also works on ordinary Netflix pages without a video.
 
 ## Supported sites
 
@@ -65,7 +67,7 @@ Prime Video intentionally ignores browse pages and the muted hero trailer. The k
 3. Select `netflix-speed.user.js`.
 4. Open a video on any supported site, click the player once, and press `+`.
 
-The userscript keeps its original name, **Netflix Speed Keys**, so Tampermonkey updates an existing install in place. The dock and the settings are the new Studio experience.
+The userscript file keeps its technical name, `netflix-speed.user.js`, so Tampermonkey updates an existing install in place. Its display name is now **BingeKit**.
 
 > Import from the file, or paste from a plain text editor. A stray line such as `line 8` inside the `==UserScript==` header prevents Tampermonkey from running the script.
 
@@ -80,7 +82,7 @@ The userscript keeps its original name, **Netflix Speed Keys**, so Tampermonkey 
 The extension uses `chrome.storage.sync` for settings and `localStorage` for the speed on each site. Its popup and options page are the quickest way to change preferences.
 
 <p align="center">
-  <img src="docs/screenshots/popup.png" alt="Speed Keys extension popup with YouTube selected" width="320" />
+  <img src="docs/screenshots/popup.png" alt="BingeKit extension popup with YouTube selected" width="320" />
 </p>
 
 > Install either the userscript or the extension, not both. Running both makes every key press count twice.
@@ -92,16 +94,16 @@ Open the gear in the dock, the extension popup, or the extension options page.
 - **Key step** — `0.05×`, `0.1×`, `0.25×`, or `0.5×`. The slider keeps its own fine `0.05×` granularity.
 - **Show speed dock** — keep the pill visible; when off, key presses still show a short readout.
 - **Start collapsed** — show only the pill until you open the controls.
-- **Sites** — turn Speed Keys on or off per site from the dock, popup, or extension options. A disabled site shows an `Off` pill instead of enforcing the saved speed.
+- **Sites** — turn BingeKit on or off per site from the dock, popup, or extension options. A disabled site shows an `Off` pill instead of enforcing the saved speed.
 - **Reset all settings** — back to the defaults.
 
 <p align="center">
-  <img src="docs/screenshots/dock-disabled.png" alt="Speed Keys disabled on a site" width="640" />
+  <img src="docs/screenshots/dock-disabled.png" alt="BingeKit disabled on a site" width="640" />
 </p>
 
 The dock is draggable by its grip. Pointer and arrow-key movement are both supported, the position is clamped to the viewport, and it is remembered across reloads.
 
-![Speed Keys settings](docs/screenshots/options.png)
+![BingeKit settings](docs/screenshots/options.png)
 
 ## How it works
 
@@ -140,7 +142,7 @@ Generated files are committed so the userscript and unpacked extension work with
 ## Troubleshooting
 
 - Click somewhere in the video page once so the player has keyboard focus.
-- The site's own speed menu may still show `1×` or `1x`; Speed Keys changes the video element directly.
+- The site's own speed menu may still show `1×` or `1x`; BingeKit changes the video element directly.
 - On Crunchyroll, the player's speed badge can stay at `1x` even while the video runs faster.
 - On Prime Video, the keys only respond while the full player is open.
 - If an ad is playing on an ad-supported tier, the ad may also be sped up. That is a side effect of changing the shared video element.
@@ -150,6 +152,7 @@ Generated files are committed so the userscript and unpacked extension work with
 
 ## Changelog
 
+- **3.0.0** — Renamed BingeKit. Multilingual skip matching, broader skip-control discovery, Crunchyroll cross-origin Vilos player bridge, Netflix household switch on ordinary pages and in the popup, redesigned popup with binge controls, YouTube wheel volume, Netflix double-click fullscreen, early household-flag mirror.
 - **2.1.0** — Binge kit: auto-skip intro/recap/credits, next episode, and "still watching" dismissal; `S` manual skip; `J`/`L` ±10s seek (not on YouTube); mouse-wheel volume; double-click fullscreen; dock settings groups; opt-in Netflix household-check bypass.
 - **2.0.0** — Speed Keys Studio: dock with presets/slider/settings, draggable pill, YouTube support, extension popup and options, synced settings, unit tests, Playwright E2E, CI.
 - **1.2.0** — Crunchyroll and Prime Video support, site-specific video detection, accent colours, shared rate storage.

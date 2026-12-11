@@ -11,7 +11,10 @@ function createSitesModule() {
       isWatchPath: (path) => /(^|\/)watch(\/|$)/.test(path),
       playerContainer: '.watch-video',
       binge: Object.freeze(['intro', 'recap', 'next', 'stillWatching']),
-      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
+      household: true,
+      skipSelector:
+        'button, [role="button"], [data-uia*="skip" i], [data-uia*="next-episode" i], [aria-label*="episode" i]',
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     crunchyroll: Object.freeze({
       id: 'crunchyroll',
@@ -19,9 +22,11 @@ function createSitesModule() {
       accent: '#f47521',
       onAccent: '#111318',
       videoStrategy: 'largest',
-      isWatchPath: (path) => /\/watch\//.test(path),
+      isWatchPath: (path) => /\/watch\//.test(path) || /vilos/i.test(path),
       playerContainer: '#vilos-player',
       binge: Object.freeze(['intro', 'credits', 'next']),
+      skipSelector:
+        'button, [role="button"], a, #skip_button, [data-testid*="skip" i], [class*="skip" i], [id*="skip" i], [aria-label*="skip" i]',
       interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     primevideo: Object.freeze({
@@ -33,6 +38,8 @@ function createSitesModule() {
       isWatchPath: () => true,
       playerContainer: '#dv-web-player',
       binge: Object.freeze(['intro', 'recap', 'credits', 'next', 'stillWatching']),
+      skipSelector:
+        'button, [role="button"], .atvwebplayersdk-skipelement-button, .skipelement-button, .atvwebplayersdk-nextupcard-button, [class*="skipelement" i]',
       interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: true }),
     }),
     youtube: Object.freeze({
@@ -44,7 +51,7 @@ function createSitesModule() {
       isWatchPath: (path) => path === '/watch' || path.startsWith('/watch/'),
       playerContainer: '#movie_player',
       binge: Object.freeze([]),
-      interactions: Object.freeze({ wheelVolume: false, doubleClickFullscreen: false }),
+      interactions: Object.freeze({ wheelVolume: true, doubleClickFullscreen: false }),
     }),
   });
 
@@ -75,7 +82,13 @@ function createSitesModule() {
     return null;
   }
 
-  return { SITES, detectSite };
+  // The Vilos player runs on static.crunchyroll.com, a different origin from
+  // the watch page. Only that exact host is trusted to host the player.
+  function isPlayerFrameHost(hostname) {
+    return String(hostname || '').toLowerCase() === 'static.crunchyroll.com';
+  }
+
+  return { SITES, detectSite, isPlayerFrameHost };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
