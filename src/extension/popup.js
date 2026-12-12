@@ -28,6 +28,8 @@
     siteLabel: document.getElementById('site-label'),
     activeBadge: document.getElementById('active-badge'),
     rate: document.getElementById('rate'),
+    timeline: document.getElementById('timeline'),
+    timeLeft: document.getElementById('time-left'),
     slider: document.getElementById('speed-slider'),
     presets: document.getElementById('presets'),
     minus: document.getElementById('minus'),
@@ -57,6 +59,9 @@
   let state = null;
   let statusTimer = 0;
   let refreshTimer = 0;
+  let rateRevision = 0;
+  let confirmedRate = 1;
+  let pendingRates = 0;
 
   document.getElementById('version').textContent = `v${chrome.runtime.getManifest().version}`;
 
@@ -165,6 +170,9 @@
     }
 
     const enabled = Boolean(state.enabled);
+    const timeLeft = rate.formatRemaining(state.remaining, current);
+    elements.timeline.hidden = !enabled || !active || !timeLeft;
+    elements.timeLeft.textContent = timeLeft;
     elements.slider.disabled = !enabled;
     elements.slider.value = String(current);
     elements.slider.setAttribute('aria-valuetext', rate.formatRate(current));
@@ -190,16 +198,40 @@
     if (!state || !state.enabled) return;
 
     const next = rate.clampRate(value);
+    const revision = ++rateRevision;
+    pendingRates++;
     state.rate = next;
     render();
 
     try {
-      await send({ type: 'speedkeys:set-rate', rate: next });
-      setStatus('');
+      const result = await send({ type: 'speedkeys:set-rate', rate: next });
+      if (!result?.ok) throw new Error('Rate rejected');
+      if (revision === rateRevision) {
+        confirmedRate = result.rate;
+        setStatus('');
+      }
+    } catch {
+      if (revision === rateRevision) {
+        state.rate = confirmedRate;
+        render();
+        setStatus('Speed change failed. Reload the video tab.');
+      }
+    } finally {
+      pendingRates--;
+    }
+  }
+
+  async function seek(seconds) {
+    try {
+      const result = await send({ type: 'speedkeys:seek', seconds });
+      if (!result?.ok) setStatus('Unable to seek.');
     } catch {
       setStatus('Reload the video tab to reconnect.');
     }
   }
+
+  document.getElementById('seek-back').addEventListener('click', () => seek(-10));
+  document.getElementById('seek-forward').addEventListener('click', () => seek(10));
 
   elements.slider.addEventListener('input', () => applyRate(elements.slider.valueAsNumber));
 
@@ -277,10 +309,12 @@
   }
 
   async function refresh() {
-    if (!tabId || elements.slider.matches(':active')) return;
+    if (!tabId || pendingRates || elements.slider.matches(':active')) return;
+    const revision = rateRevision;
     try {
       const response = await send({ type: 'speedkeys:get-state' });
-      if (response?.ok) {
+      if (response?.ok && revision === rateRevision) {
+        confirmedRate = response.rate ?? 1;
         state = response;
         render();
       }
@@ -317,6 +351,7 @@
     if (!response?.ok) throw new Error('No state from content script');
 
     state = response;
+    confirmedRate = response.rate ?? 1;
     render();
     showState('supported');
 

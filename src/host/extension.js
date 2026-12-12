@@ -31,6 +31,7 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
             },
             binge: Array.isArray(host.site.binge) ? host.site.binge : [],
             rate: state.rate,
+            remaining: state.remaining,
             settings: state.settings,
             watchPage: host.site.isWatchPath(speedKeysExtensionWindow.location.pathname),
             active: state.active,
@@ -44,8 +45,16 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
 
       if (message.type === 'speedkeys:set-rate') {
         host.ready.then(() => {
-          host.app.setRate(Number(message.rate));
-          sendResponse({ ok: true, rate: host.app.getState().rate });
+          const rate = host.app.setRate(Number(message.rate));
+          sendResponse({ ok: rate !== null, rate });
+        });
+        return true;
+      }
+
+      if (message.type === 'speedkeys:seek') {
+        host.ready.then(() => {
+          const valid = message.seconds === 10 || message.seconds === -10;
+          sendResponse({ ok: valid && host.app.seekBy(message.seconds) });
         });
         return true;
       }

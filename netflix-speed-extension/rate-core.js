@@ -21,6 +21,22 @@ function createRateModule() {
     return `${Number(clampRate(value).toFixed(2))}×`;
   }
 
+  function remainingSeconds(video) {
+    if (!Number.isFinite(video?.duration) || video.duration <= 0) return null;
+    if (!Number.isFinite(video.currentTime)) return null;
+    return Math.max(0, video.duration - Math.max(0, video.currentTime));
+  }
+
+  function formatRemaining(seconds, speed) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '';
+    const total = Math.ceil(seconds / clampRate(speed));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor(total / 60) % 60;
+    const pad = (value) => String(value).padStart(2, '0');
+    const clock = hours ? `${hours}:${pad(minutes)}` : String(minutes);
+    return `${clock}:${pad(total % 60)} left`;
+  }
+
   function parseRate(raw) {
     if (raw === null || raw === undefined || raw === '') return null;
 
@@ -51,6 +67,8 @@ function createRateModule() {
     PRESETS,
     clampRate,
     formatRate,
+    remainingSeconds,
+    formatRemaining,
     parseRate,
     snapRate,
     stepRate,

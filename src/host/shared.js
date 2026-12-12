@@ -70,6 +70,7 @@ function createHostModule() {
       return {
         active: Boolean(video),
         rate: current,
+        remaining: rate.remainingSeconds(video),
         skippable: bingeInstance.peek({ kinds: bingeInstance.availableKinds() }),
       };
     }
@@ -89,6 +90,7 @@ function createHostModule() {
             ...currentSettings,
             ...(payload && typeof payload === 'object' ? payload : {}),
           });
+          player.setEnabled(settings.isSiteEnabled(currentSettings, site.id));
           return { settings: currentSettings };
         }
 
@@ -284,6 +286,7 @@ function createHostModule() {
     // Popup-facing skip: resolves with the clicked action on a normal page and
     // with the player frame's answer on Crunchyroll.
     async function skip(kind) {
+      if (!app.getState().enabled) return null;
       if (frameBridge?.hasPlayer()) {
         const response = await frameBridge.send(
           'skip',

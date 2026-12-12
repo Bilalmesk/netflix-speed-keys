@@ -43,6 +43,8 @@ function createAppModule() {
       rate: null,
       active: false,
       video: false,
+      remaining: null,
+      nativeRate: null,
     };
 
     function isEnabled() {
@@ -78,7 +80,7 @@ function createAppModule() {
       if (!dock) return;
       dock.setSettings(state.settings);
       dock.setEnabled(isEnabled());
-      dock.update(state.rate ?? rate.DEFAULT_RATE);
+      dock.update(currentRate());
     }
 
     function publishState() {
@@ -127,7 +129,7 @@ function createAppModule() {
       if (state.rate !== null) return state.rate;
       const remoteState = remoteActive() ? remote.state?.() : null;
       if (remoteState && Number.isFinite(remoteState.rate)) return remoteState.rate;
-      return rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
+      return state.nativeRate ?? rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
     }
 
     function changeRate(direction) {
@@ -243,7 +245,7 @@ function createAppModule() {
       const video = player.scan();
       if (!video) return false;
 
-      const current = typeof video.currentTime === 'number' ? video.currentTime : 0;
+      const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
       let next = current + seconds;
 
       if (Number.isFinite(video.duration)) {
@@ -253,6 +255,8 @@ function createAppModule() {
 
       try {
         video.currentTime = next;
+        state.remaining = rate.remainingSeconds(video);
+        dock?.setRemaining?.(state.remaining);
       } catch {
         return false;
       }
@@ -321,13 +325,23 @@ function createAppModule() {
         // Mirror the frame's real rate. In remote mode no local <video> exists
         // to read, and the frame can change rate on its own (native controls,
         // episode changes), so a saved-rate-only view would drift.
-        const changed = state.rate !== null && state.rate !== remoteState.rate;
+        const changed = state.rate !== remoteState.rate;
         state.rate = remoteState.rate;
         if (changed && dock) dock.update(state.rate);
       }
 
+      if (!remoteState && state.rate === null) {
+        const nativeRate = rate.parseRate(video?.playbackRate);
+        if (state.nativeRate !== nativeRate) {
+          state.nativeRate = nativeRate;
+          dock?.update(currentRate());
+        }
+      }
+
       state.active = Boolean(video) || remoteState?.active === true;
       state.video = state.active;
+      state.remaining = remoteState ? remoteState.remaining ?? null : rate.remainingSeconds(video);
+      dock?.setRemaining?.(state.remaining);
 
       if (dock) {
         dock.setVideo?.(state.video);
@@ -396,8 +410,9 @@ function createAppModule() {
         clampPosition: settings.clampPosition,
         onChange: (value) => setRate(value, 'dock'),
         onStep: (direction) => {
-          if (player.scan()) changeRate(direction);
+          if (hasPlayback()) changeRate(direction);
         },
+        onSeek: seekBy,
         onSettingsChange: (patch) => updateSettings(patch),
         onResetSettings: () => updateSettings(settings.DEFAULT_SETTINGS),
         doc,
@@ -405,6 +420,10 @@ function createAppModule() {
       });
 
       return dock;
+    }
+
+    function onVisibilityChange() {
+      if (!doc.hidden) scan();
     }
 
     async function start() {
@@ -473,9 +492,7 @@ function createAppModule() {
       }
 
       if (typeof doc?.addEventListener === 'function') {
-        doc.addEventListener('visibilitychange', () => {
-          if (!doc.hidden) scan();
-        });
+        doc.addEventListener('visibilitychange', onVisibilityChange);
       }
 
       unsubscribeSettings = settingsStore.subscribe(applyExternalSettings);
@@ -488,6 +505,9 @@ function createAppModule() {
       if (!started) return;
 
       win.removeEventListener?.('keydown', handleKeyDown, true);
+      win.removeEventListener?.('popstate', queueScan);
+      win.removeEventListener?.('pageshow', queueScan);
+      doc?.removeEventListener?.('visibilitychange', onVisibilityChange);
       win.clearInterval?.(intervalId);
       observer?.disconnect();
       unsubscribeSettings?.();
@@ -508,8 +528,8 @@ function createAppModule() {
     }
 
     function getState() {
-      let skippable = remoteSkippable();
-      if (!skippable && started && isEnabled() && binge && typeof binge.peek === 'function') {
+      let skippable = isEnabled() && state.active ? remoteSkippable() : null;
+      if (!skippable && started && state.active && isEnabled() && binge && typeof binge.peek === 'function') {
         try {
           skippable = binge.peek({ kinds: skippableKinds() });
         } catch {
@@ -519,9 +539,10 @@ function createAppModule() {
 
       return {
         settings: state.settings,
-        rate: state.rate,
+        rate: state.rate ?? state.nativeRate,
         active: state.active,
         video: state.video,
+        remaining: state.remaining,
         enabled: isEnabled(),
         skippable,
       };

@@ -374,3 +374,20 @@ test('the household toggle is on the Netflix dock and persists synchronously', a
     .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
     .toBe('0');
 });
+
+test('time left tracks playback speed and ten-second jumps', async ({ page }) => {
+  const dock = page.locator(HOST);
+  await dock.locator('.sk-pill-main').click();
+  await expect(dock.locator('.sk-timeline')).toBeHidden();
+  await page.locator('video').evaluate((video) => {
+    Object.defineProperty(video, 'duration', { value: 120 });
+    Object.defineProperty(video, 'currentTime', { value: 20, writable: true });
+  });
+  await expect(dock.locator('.sk-time-left')).toHaveText('1:40 left');
+  await dock.locator('.sk-preset', { hasText: '2×' }).click();
+  await expect(dock.locator('.sk-time-left')).toHaveText('0:50 left');
+  await dock.getByRole('button', { name: 'Forward 10 seconds' }).click();
+  await expect(dock.locator('.sk-time-left')).toHaveText('0:45 left');
+  await dock.getByRole('button', { name: 'Back 10 seconds' }).click();
+  await expect(dock.locator('.sk-time-left')).toHaveText('0:50 left');
+});

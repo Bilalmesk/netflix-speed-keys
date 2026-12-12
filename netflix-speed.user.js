@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Netflix Speed Keys
 // @namespace    https://github.com/local/netflix-speed-keys
-// @version      3.1.0
+// @version      3.2.0
 // @updateURL    https://github.com/Bilalmesk/streamcue/raw/refs/heads/main/netflix-speed.user.js
 // @downloadURL  https://github.com/Bilalmesk/streamcue/raw/refs/heads/main/netflix-speed.user.js
 // @description  StreamCue — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
@@ -41,6 +41,22 @@ function createRateModule() {
     return `${Number(clampRate(value).toFixed(2))}×`;
   }
 
+  function remainingSeconds(video) {
+    if (!Number.isFinite(video?.duration) || video.duration <= 0) return null;
+    if (!Number.isFinite(video.currentTime)) return null;
+    return Math.max(0, video.duration - Math.max(0, video.currentTime));
+  }
+
+  function formatRemaining(seconds, speed) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '';
+    const total = Math.ceil(seconds / clampRate(speed));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor(total / 60) % 60;
+    const pad = (value) => String(value).padStart(2, '0');
+    const clock = hours ? `${hours}:${pad(minutes)}` : String(minutes);
+    return `${clock}:${pad(total % 60)} left`;
+  }
+
   function parseRate(raw) {
     if (raw === null || raw === undefined || raw === '') return null;
 
@@ -71,6 +87,8 @@ function createRateModule() {
     PRESETS,
     clampRate,
     formatRate,
+    remainingSeconds,
+    formatRemaining,
     parseRate,
     snapRate,
     stepRate,
@@ -1616,6 +1634,8 @@ function createAppModule() {
       rate: null,
       active: false,
       video: false,
+      remaining: null,
+      nativeRate: null,
     };
 
     function isEnabled() {
@@ -1651,7 +1671,7 @@ function createAppModule() {
       if (!dock) return;
       dock.setSettings(state.settings);
       dock.setEnabled(isEnabled());
-      dock.update(state.rate ?? rate.DEFAULT_RATE);
+      dock.update(currentRate());
     }
 
     function publishState() {
@@ -1700,7 +1720,7 @@ function createAppModule() {
       if (state.rate !== null) return state.rate;
       const remoteState = remoteActive() ? remote.state?.() : null;
       if (remoteState && Number.isFinite(remoteState.rate)) return remoteState.rate;
-      return rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
+      return state.nativeRate ?? rate.parseRate(player.getRate()) ?? rate.DEFAULT_RATE;
     }
 
     function changeRate(direction) {
@@ -1816,7 +1836,7 @@ function createAppModule() {
       const video = player.scan();
       if (!video) return false;
 
-      const current = typeof video.currentTime === 'number' ? video.currentTime : 0;
+      const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
       let next = current + seconds;
 
       if (Number.isFinite(video.duration)) {
@@ -1826,6 +1846,8 @@ function createAppModule() {
 
       try {
         video.currentTime = next;
+        state.remaining = rate.remainingSeconds(video);
+        dock?.setRemaining?.(state.remaining);
       } catch {
         return false;
       }
@@ -1894,13 +1916,23 @@ function createAppModule() {
         // Mirror the frame's real rate. In remote mode no local <video> exists
         // to read, and the frame can change rate on its own (native controls,
         // episode changes), so a saved-rate-only view would drift.
-        const changed = state.rate !== null && state.rate !== remoteState.rate;
+        const changed = state.rate !== remoteState.rate;
         state.rate = remoteState.rate;
         if (changed && dock) dock.update(state.rate);
       }
 
+      if (!remoteState && state.rate === null) {
+        const nativeRate = rate.parseRate(video?.playbackRate);
+        if (state.nativeRate !== nativeRate) {
+          state.nativeRate = nativeRate;
+          dock?.update(currentRate());
+        }
+      }
+
       state.active = Boolean(video) || remoteState?.active === true;
       state.video = state.active;
+      state.remaining = remoteState ? remoteState.remaining ?? null : rate.remainingSeconds(video);
+      dock?.setRemaining?.(state.remaining);
 
       if (dock) {
         dock.setVideo?.(state.video);
@@ -1969,8 +2001,9 @@ function createAppModule() {
         clampPosition: settings.clampPosition,
         onChange: (value) => setRate(value, 'dock'),
         onStep: (direction) => {
-          if (player.scan()) changeRate(direction);
+          if (hasPlayback()) changeRate(direction);
         },
+        onSeek: seekBy,
         onSettingsChange: (patch) => updateSettings(patch),
         onResetSettings: () => updateSettings(settings.DEFAULT_SETTINGS),
         doc,
@@ -1978,6 +2011,10 @@ function createAppModule() {
       });
 
       return dock;
+    }
+
+    function onVisibilityChange() {
+      if (!doc.hidden) scan();
     }
 
     async function start() {
@@ -2046,9 +2083,7 @@ function createAppModule() {
       }
 
       if (typeof doc?.addEventListener === 'function') {
-        doc.addEventListener('visibilitychange', () => {
-          if (!doc.hidden) scan();
-        });
+        doc.addEventListener('visibilitychange', onVisibilityChange);
       }
 
       unsubscribeSettings = settingsStore.subscribe(applyExternalSettings);
@@ -2061,6 +2096,9 @@ function createAppModule() {
       if (!started) return;
 
       win.removeEventListener?.('keydown', handleKeyDown, true);
+      win.removeEventListener?.('popstate', queueScan);
+      win.removeEventListener?.('pageshow', queueScan);
+      doc?.removeEventListener?.('visibilitychange', onVisibilityChange);
       win.clearInterval?.(intervalId);
       observer?.disconnect();
       unsubscribeSettings?.();
@@ -2081,8 +2119,8 @@ function createAppModule() {
     }
 
     function getState() {
-      let skippable = remoteSkippable();
-      if (!skippable && started && isEnabled() && binge && typeof binge.peek === 'function') {
+      let skippable = isEnabled() && state.active ? remoteSkippable() : null;
+      if (!skippable && started && state.active && isEnabled() && binge && typeof binge.peek === 'function') {
         try {
           skippable = binge.peek({ kinds: skippableKinds() });
         } catch {
@@ -2092,9 +2130,10 @@ function createAppModule() {
 
       return {
         settings: state.settings,
-        rate: state.rate,
+        rate: state.rate ?? state.nativeRate,
         active: state.active,
         video: state.video,
+        remaining: state.remaining,
         enabled: isEnabled(),
         skippable,
       };
@@ -2470,6 +2509,34 @@ function createStylesModule() {
       color: var(--sk-on-accent);
     }
 
+    .sk-timeline:not([hidden]) {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--sk-line);
+      margin-top: 10px;
+      padding-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sk-timeline button {
+      background: transparent;
+      color: inherit;
+      border: 1px solid var(--sk-line);
+      border-radius: 16px;
+      min-height: 30px;
+      min-width: 54px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .sk-timeline button:hover {
+      background: var(--sk-accent);
+      color: var(--sk-on-accent);
+    }
+
     .sk-actions {
       display: grid;
       align-items: center;
@@ -2753,6 +2820,7 @@ function createDockModule() {
     clampPosition,
     onChange,
     onStep,
+    onSeek,
     onSettingsChange,
     onResetSettings,
     doc = globalThis.document,
@@ -2956,12 +3024,40 @@ function createDockModule() {
       text: '⚙',
     });
 
+    let remaining = null;
+    const timeLeft = element('span', { className: 'sk-time-left' });
+    function seekButton(seconds, label) {
+      const button = element('button', {
+        type: 'button',
+        text: seconds < 0 ? '−10s' : '+10s',
+        'aria-label': label,
+      });
+      button.addEventListener('click', () => {
+        if (!onSeek(seconds)) announce('Unable to seek');
+      });
+      return button;
+    }
+
+    const timeline = element('div', { className: 'sk-timeline', hidden: true }, [
+      seekButton(-10, 'Back 10 seconds'),
+      timeLeft,
+      seekButton(10, 'Forward 10 seconds'),
+    ]);
+
+    function setRemaining(seconds) {
+      remaining = seconds;
+      const text = rateModule.formatRemaining(seconds, currentRate);
+      timeline.hidden = !enabled || !hasVideo || !text;
+      if (timeLeft.textContent !== text) timeLeft.textContent = text;
+    }
+
     presets.append(reset);
     const controls = element('div', { className: 'sk-actions' }, [minus, readout, plus]);
     const speedCard = element('div', { className: 'sk-speed-card' }, [
       controls,
       slider,
       presets,
+      timeline,
     ]);
 
     const stepSelect = element('select', {
@@ -3392,6 +3488,7 @@ function createDockModule() {
     function updateRate(value) {
       currentRate = rateModule.clampRate(value);
       slider.value = String(currentRate);
+      setRemaining(remaining);
 
       const progress =
         ((currentRate - rateModule.MIN_RATE) / (rateModule.MAX_RATE - rateModule.MIN_RATE)) * 100;
@@ -3431,7 +3528,7 @@ function createDockModule() {
       if (!enabled || !active) return;
 
       flashing = true;
-      if (message) hint.textContent = message;
+      hint.textContent = message || 'subtitles in sync';
       renderVisibility();
 
       if (currentSettings.startCollapsed) {
@@ -3457,7 +3554,7 @@ function createDockModule() {
       flashTimer = schedule(() => {
         flashing = false;
         root.dataset.flash = 'false';
-        if (message) hint.textContent = 'subtitles in sync';
+        hint.textContent = 'subtitles in sync';
         renderVisibility();
       }, 2600);
     }
@@ -3483,6 +3580,7 @@ function createDockModule() {
       enabled = Boolean(value);
       if (!enabled) {
         flashing = false;
+        root.dataset.flash = 'false';
         cancel(flashTimer);
         cancel(collapseTimer);
       }
@@ -3702,6 +3800,7 @@ function createDockModule() {
       setEnabled,
       setActive,
       setVideo,
+      setRemaining,
       expand,
       collapse,
       getRate() {
@@ -3865,6 +3964,7 @@ function createHostModule() {
       return {
         active: Boolean(video),
         rate: current,
+        remaining: rate.remainingSeconds(video),
         skippable: bingeInstance.peek({ kinds: bingeInstance.availableKinds() }),
       };
     }
@@ -3884,6 +3984,7 @@ function createHostModule() {
             ...currentSettings,
             ...(payload && typeof payload === 'object' ? payload : {}),
           });
+          player.setEnabled(settings.isSiteEnabled(currentSettings, site.id));
           return { settings: currentSettings };
         }
 
@@ -4079,6 +4180,7 @@ function createHostModule() {
     // Popup-facing skip: resolves with the clicked action on a normal page and
     // with the player frame's answer on Crunchyroll.
     async function skip(kind) {
+      if (!app.getState().enabled) return null;
       if (frameBridge?.hasPlayer()) {
         const response = await frameBridge.send(
           'skip',

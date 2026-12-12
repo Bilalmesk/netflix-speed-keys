@@ -12,6 +12,7 @@ function createDockModule() {
     clampPosition,
     onChange,
     onStep,
+    onSeek,
     onSettingsChange,
     onResetSettings,
     doc = globalThis.document,
@@ -215,12 +216,40 @@ function createDockModule() {
       text: '⚙',
     });
 
+    let remaining = null;
+    const timeLeft = element('span', { className: 'sk-time-left' });
+    function seekButton(seconds, label) {
+      const button = element('button', {
+        type: 'button',
+        text: seconds < 0 ? '−10s' : '+10s',
+        'aria-label': label,
+      });
+      button.addEventListener('click', () => {
+        if (!onSeek(seconds)) announce('Unable to seek');
+      });
+      return button;
+    }
+
+    const timeline = element('div', { className: 'sk-timeline', hidden: true }, [
+      seekButton(-10, 'Back 10 seconds'),
+      timeLeft,
+      seekButton(10, 'Forward 10 seconds'),
+    ]);
+
+    function setRemaining(seconds) {
+      remaining = seconds;
+      const text = rateModule.formatRemaining(seconds, currentRate);
+      timeline.hidden = !enabled || !hasVideo || !text;
+      if (timeLeft.textContent !== text) timeLeft.textContent = text;
+    }
+
     presets.append(reset);
     const controls = element('div', { className: 'sk-actions' }, [minus, readout, plus]);
     const speedCard = element('div', { className: 'sk-speed-card' }, [
       controls,
       slider,
       presets,
+      timeline,
     ]);
 
     const stepSelect = element('select', {
@@ -651,6 +680,7 @@ function createDockModule() {
     function updateRate(value) {
       currentRate = rateModule.clampRate(value);
       slider.value = String(currentRate);
+      setRemaining(remaining);
 
       const progress =
         ((currentRate - rateModule.MIN_RATE) / (rateModule.MAX_RATE - rateModule.MIN_RATE)) * 100;
@@ -690,7 +720,7 @@ function createDockModule() {
       if (!enabled || !active) return;
 
       flashing = true;
-      if (message) hint.textContent = message;
+      hint.textContent = message || 'subtitles in sync';
       renderVisibility();
 
       if (currentSettings.startCollapsed) {
@@ -716,7 +746,7 @@ function createDockModule() {
       flashTimer = schedule(() => {
         flashing = false;
         root.dataset.flash = 'false';
-        if (message) hint.textContent = 'subtitles in sync';
+        hint.textContent = 'subtitles in sync';
         renderVisibility();
       }, 2600);
     }
@@ -742,6 +772,7 @@ function createDockModule() {
       enabled = Boolean(value);
       if (!enabled) {
         flashing = false;
+        root.dataset.flash = 'false';
         cancel(flashTimer);
         cancel(collapseTimer);
       }
@@ -961,6 +992,7 @@ function createDockModule() {
       setEnabled,
       setActive,
       setVideo,
+      setRemaining,
       expand,
       collapse,
       getRate() {

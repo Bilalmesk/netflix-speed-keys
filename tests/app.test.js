@@ -266,7 +266,7 @@ async function setupBinge(overrides = {}) {
     rate,
     settings,
     keyboard,
-    createDock: () => dock,
+    createDock: ({ onStep, onSeek }) => Object.assign(dock, { onStep, onSeek }),
     loadRate: () => null,
     saveRate: () => {},
     doc,
@@ -508,4 +508,24 @@ test('auto-skip on a remote player respects the binge toggle', async () => {
   await app.updateSettings({ binge: { skipCredits: true } });
   await app.tickForTest();
   assert.deepEqual(remote.calls.at(-1), { type: 'skip', kind: 'auto', kinds: undefined });
+});
+
+test('dock steps work when the video is inside the Crunchyroll frame', async () => {
+  const remote = fakeRemote({ rate: 1.5 });
+  const { dock } = await setupBinge({ video: null, remote });
+  assert.equal(dock.updates.at(-1), 1.5);
+  dock.onStep(-1);
+  assert.deepEqual(remote.calls.at(-1), { type: 'set-rate', value: 1.25 });
+});
+
+test('dock jumps clamp at either end and refresh the remaining time', async () => {
+  const video = { currentTime: 7, duration: 15, playbackRate: 1.5 };
+  const { app, dock } = await setupBinge({ video });
+  assert.equal(app.getState().rate, 1.5);
+  assert.equal(app.getState().remaining, 8);
+  dock.onSeek(10);
+  assert.equal(app.getState().remaining, 0);
+  dock.onSeek(-10);
+  dock.onSeek(-10);
+  assert.equal(app.getState().remaining, 15);
 });

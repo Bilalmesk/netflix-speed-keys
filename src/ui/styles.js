@@ -346,6 +346,34 @@ function createStylesModule() {
       color: var(--sk-on-accent);
     }
 
+    .sk-timeline:not([hidden]) {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--sk-line);
+      margin-top: 10px;
+      padding-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sk-timeline button {
+      background: transparent;
+      color: inherit;
+      border: 1px solid var(--sk-line);
+      border-radius: 16px;
+      min-height: 30px;
+      min-width: 54px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .sk-timeline button:hover {
+      background: var(--sk-accent);
+      color: var(--sk-on-accent);
+    }
+
     .sk-actions {
       display: grid;
       align-items: center;

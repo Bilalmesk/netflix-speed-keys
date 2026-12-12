@@ -53,3 +53,12 @@ test('presets are inside the supported range and include normal speed', () => {
     assert.ok(preset >= rate.MIN_RATE && preset <= rate.MAX_RATE);
   }
 });
+
+test('remaining time accounts for speed and hides unknown or live durations', () => {
+  assert.equal(rate.formatRemaining(2700, 1.5), '30:00 left');
+  assert.equal(rate.formatRemaining(3601, 0.5), '2:00:02 left');
+  assert.equal(rate.formatRemaining(0.1, 2), '0:01 left');
+  assert.equal(rate.formatRemaining(null, 1), '');
+  assert.equal(rate.remainingSeconds({ duration: Infinity, currentTime: 3 }), null);
+  assert.equal(rate.remainingSeconds({ duration: NaN, currentTime: 0 }), null);
+});

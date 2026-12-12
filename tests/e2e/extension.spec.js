@@ -204,7 +204,7 @@ test('popup explains when the active tab has no supported player', async () => {
   await expect(page.locator('#unsupported')).toBeVisible();
   await expect(page.locator('#supported')).toBeHidden();
   await expect(page.locator('#unsupported')).toContainText('No supported player here');
-  await expect(page.locator('#version')).toHaveText(/^v3\.1\.0$/);
+  await expect(page.locator('#version')).toHaveText(/^v3\.2\.0$/);
 
   await page.close();
 });
@@ -243,6 +243,7 @@ test('content script, popup messaging, and site toggle work on a supported page'
     .toBe(2);
   await expect(popup.locator('#rate')).toHaveText('2×');
 
+  await expect(popup.locator('#timeline')).toBeHidden();
   await popup.locator('#site-enabled').uncheck();
   await expect(dock.locator('.sk-pill-rate')).toHaveText('Off');
   await expect(popup.locator('#rate')).toHaveText('Off');

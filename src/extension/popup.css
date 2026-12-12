@@ -211,6 +211,23 @@ button:disabled {
   opacity: .45;
 }
 
+#timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #c9d7d0;
+  margin-top: 10px;
+  padding-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#timeline button {
+  min-width: 54px;
+  min-height: 30px;
+  border-radius: 16px;
+}
+
 .skip-action:enabled {
   background: var(--sk-accent);
   color: var(--sk-on-accent);
