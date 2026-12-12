@@ -215,11 +215,12 @@ function createDockModule() {
       text: '⚙',
     });
 
-    const actions = element('div', { className: 'sk-actions' }, [
-      minus,
-      reset,
-      plus,
-      settingsToggle,
+    presets.append(reset);
+    const controls = element('div', { className: 'sk-actions' }, [minus, readout, plus]);
+    const speedCard = element('div', { className: 'sk-speed-card' }, [
+      controls,
+      slider,
+      presets,
     ]);
 
     const stepSelect = element('select', {
@@ -370,7 +371,7 @@ function createDockModule() {
         ]),
         element('p', {
           className: 'sk-group-note sk-household-note',
-          text: 'Unofficial workaround. Patched responses only, but use at your own risk.',
+          text: 'Unofficial option. Off by default.',
         }),
       ]);
     }
@@ -417,16 +418,17 @@ function createDockModule() {
 
     const settingsOpen = () => !settingsPanel.hidden;
 
-    function setSettingsOpen(open) {
+    function setSettingsOpen(open, closeDock = false) {
       settingsPanel.hidden = !open;
       settingsToggle.setAttribute('aria-expanded', String(open));
       if (!open) restoreFocus();
-      if (!open && currentSettings.startCollapsed) collapse();
+      if (closeDock && currentSettings.startCollapsed) collapse();
+      panel.scrollTop = 0;
       renderVisibility();
     }
 
     settingsToggle.addEventListener('click', () => setSettingsOpen(settingsPanel.hidden));
-    closeSettings.addEventListener('click', () => setSettingsOpen(false));
+    closeSettings.addEventListener('click', () => setSettingsOpen(false, true));
 
     const collapseButton = element('button', {
       type: 'button',
@@ -446,6 +448,7 @@ function createDockModule() {
     const header = element('div', { className: 'sk-header' }, [
       panelGrip,
       title,
+      settingsToggle,
       collapseButton,
     ]);
 
@@ -476,10 +479,7 @@ function createDockModule() {
       },
       [
         header,
-        readout,
-        slider,
-        presets,
-        actions,
+        speedCard,
         householdControl,
         settingsPanel,
         footer,
@@ -489,6 +489,9 @@ function createDockModule() {
     );
 
     root.append(pill, panel);
+    for (const input of panel.querySelectorAll('input[type="checkbox"]')) {
+      input.setAttribute('role', 'switch');
+    }
 
     const host = doc.createElement('div');
     host.id = 'speed-keys-dock';
@@ -539,6 +542,11 @@ function createDockModule() {
       // bingeing anything, so keep the pill reachable — that is where the
       // household switch lives.
       const videoMode = hasVideo;
+      const editing = settingsOpen();
+      speedCard.hidden = editing;
+      footer.hidden = editing;
+      settingsToggle.textContent = editing ? 'Back' : '⚙';
+      settingsToggle.title = editing ? 'Back to playback speed' : 'Settings';
       const householdReachable = site.household === true;
       const persistent = videoMode
         ? active && (currentSettings.showDock || !enabled)
@@ -755,10 +763,11 @@ function createDockModule() {
       const next = Boolean(value);
       if (next === hasVideo) return;
       const focus = shadow.activeElement;
-      const focusInPlayback = panel.contains(focus) && !header.contains(focus)
-        && !householdControl?.contains(focus);
+      const focusInPlayback =
+        speedCard.contains(focus) || settingsPanel.contains(focus) || focus === settingsToggle;
       hasVideo = next;
       root.dataset.video = String(hasVideo);
+      settingsToggle.hidden = !next;
       panel.setAttribute('aria-label', next ? 'Playback speed controls' : 'Netflix household');
       if (!next) {
         settingsPanel.hidden = true;

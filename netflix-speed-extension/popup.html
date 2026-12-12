@@ -55,9 +55,11 @@
               </div>
               <button id="plus" type="button" aria-label="Speed up">+</button>
             </div>
+            <input id="speed-slider" type="range" min="0.25" max="4" step="0.05"
+              aria-label="Playback speed" />
             <div class="presets">
               <div id="presets" role="group" aria-label="Speed presets"></div>
-              <button id="reset" type="button">Reset</button>
+              <button id="reset" type="button" aria-label="Reset to normal speed">Reset</button>
             </div>
           </div>
 
@@ -93,7 +95,6 @@
               </label>
             </details>
           </div>
-
         </div>
 
         <div id="netflix-panel" class="section-card" hidden>

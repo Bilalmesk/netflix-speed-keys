@@ -2,15 +2,15 @@
 
 A speed, skip, and binge dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change speed from the keyboard or the dock, auto-click the site's own skip buttons, and keep subtitles in sync because every player renders them from the video's own clock.
 
-[![CI](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalmesk/netflix-speed-keys/actions/workflows/ci.yml)
+[![CI](https://github.com/Bilalmesk/streamcue/actions/workflows/ci.yml/badge.svg)](https://github.com/Bilalmesk/streamcue/actions/workflows/ci.yml)
 
-**Website:** [bilalmesk.github.io/netflix-speed-keys](https://bilalmesk.github.io/netflix-speed-keys/)
+**Website:** [bilalmesk.github.io/streamcue](https://bilalmesk.github.io/streamcue/)
 
 ![StreamCue dock](docs/screenshots/dock-expanded.png)
 
 ## What it does
 
-- **Compact pill, full dock** — the pill stays out of the way; click it for presets, a slider, fine steps, and reset.
+- **In-player dock** — the pill stays out of the way; click it for presets, a slider, fine steps, and reset.
 - **Keyboard first** — `+`, `=`, numpad `+`, `-`, `_`, numpad `-`, and `0` work without opening the dock.
 - **Binge kit** — the dock clicks the site's own **Skip intro**, **Skip recap**, **Skip credits**, **Next episode**, and **"still watching"** confirm buttons for you, each with its own toggle.
 - **Player extras** — mouse-wheel volume and double-click fullscreen over the video.
@@ -63,7 +63,7 @@ Prime Video intentionally ignores browse pages and the muted hero trailer. The k
 ## Install the userscript
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. [Open the userscript on GitHub](https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js) and confirm **Install** or **Update** in Tampermonkey.
+2. [Open the userscript on GitHub](https://github.com/Bilalmesk/streamcue/raw/refs/heads/main/netflix-speed.user.js) and confirm **Install** or **Update** in Tampermonkey.
 3. Reload your streaming tabs.
 
 The userscript keeps its original `@name`/`@namespace` (`Netflix Speed Keys`) so Tampermonkey updates an existing install in place; its header description and the in-page UI say **StreamCue**.
@@ -73,7 +73,7 @@ If you imported an older file, use the link above once. With automatic updates e
 ## Install the extension
 
 1. Open `brave://extensions` in Brave, `chrome://extensions` in Chrome, or `edge://extensions` in Edge.
-2. Get the extension ZIP from the [StreamCue release](https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2) and extract it. If you cloned the repository, use its `netflix-speed-extension` folder.
+2. Get the extension ZIP from the [StreamCue release](https://github.com/Bilalmesk/streamcue/releases/tag/v3.1.0) and extract it. If you cloned the repository, use its `netflix-speed-extension` folder.
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the folder containing `manifest.json`.
 5. Reload any open streaming tabs.
@@ -90,7 +90,7 @@ The extension uses `chrome.storage.sync` for settings and `localStorage` for the
 
 ## Settings
 
-Open the gear in the dock, the extension popup, or the extension options page.
+In Tampermonkey or the extension, click the speed pill and open the gear. **Back** returns to speed controls. The extension also has a separate toolbar popup and options page.
 
 - **Key step** — `0.05×`, `0.1×`, `0.25×`, or `0.5×`. The slider keeps its own fine `0.05×` granularity.
 - **Show speed dock** — keep the pill visible; when off, key presses still show a short readout.
@@ -99,7 +99,7 @@ Open the gear in the dock, the extension popup, or the extension options page.
 - **Reset all settings** — back to the defaults.
 
 <p align="center">
-  <img src="docs/screenshots/dock-disabled.png" alt="StreamCue disabled on a site" width="640" />
+  <img src="docs/screenshots/dock-disabled.png" alt="StreamCue disabled on a site" width="324" />
 </p>
 
 The dock is draggable by its grip. Pointer and arrow-key movement are both supported, the position is clamped to the viewport, and it is remembered across reloads.
@@ -153,6 +153,7 @@ Generated files are committed so the userscript and unpacked extension work with
 
 ## Changelog
 
+- **3.1.0** — Updated the in-player dock and toolbar popup with a matching speed panel. The extension popup now includes a fine speed slider.
 - **3.0.2** — Redesigned the popup with service colors, larger speed controls, and labeled switches. Tampermonkey checks GitHub for updates.
 - **3.0.1** — Renamed to StreamCue. The Netflix popup opens directly to the household setting outside watch pages and shows playback controls on watch pages.
 - **3.0.0** — Renamed BingeKit. Multilingual skip matching, broader skip-control discovery, Crunchyroll cross-origin Vilos player bridge, Netflix household switch on ordinary pages and in the popup, redesigned popup with binge controls, YouTube wheel volume, Netflix double-click fullscreen, early household-flag mirror.

@@ -71,9 +71,9 @@ They need host access to find the page's `<video>` element, change its playback 
 | `icons/icon16.png` | Present |
 | `icons/icon48.png` | Present |
 | `icons/icon128.png` | Present |
-| Screenshot 1280×800 — dock | `docs/screenshots/dock-expanded.png` |
+| In-player dock preview | `docs/screenshots/dock-expanded.png` |
 | Screenshot 1280×800 — options | `docs/screenshots/options.png` |
-| Screenshot — popup | `docs/screenshots/popup.png` (356×380; compose a 1280×800 store capture) |
+| Screenshot — popup | `docs/screenshots/popup.png` (356×395; compose a 1280×800 store capture) |
 | Privacy policy URL | Publish `PRIVACY.md` |
 | ZIP | Exclude `.git/`, `node_modules/`, tests, docs, and `CHROMEWEBSTORE.md` |
 
@@ -92,6 +92,7 @@ No login is required for the YouTube test. Netflix, Crunchyroll, and Prime Video
 
 ## Version history
 
+- **3.1.0** — Updated the in-player dock and toolbar popup with a matching speed panel. The extension popup now includes a fine speed slider.
 - **3.0.2** — Redesigned the popup with service colors, larger speed controls, and labeled switches.
 - **3.0.1** — Renamed to StreamCue. The Netflix popup opens directly to the household setting outside watch pages and shows playback controls on watch pages.
 - **3.0.0** — BingeKit rename. Multilingual skip matching, expanded skip-control discovery, Crunchyroll cross-origin player support, Netflix household switch on ordinary pages and in the popup, popup binge controls, YouTube wheel volume, Netflix double-click fullscreen.

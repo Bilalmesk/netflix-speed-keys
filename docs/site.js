@@ -11,14 +11,11 @@
   const output = document.getElementById('demo-rate');
   const status = document.getElementById('demo-status');
   const slider = document.getElementById('demo-slider');
-  const rail = demo.querySelector('.rail');
-  const railPlayhead = demo.querySelector('.rail-playhead');
   const presetButtons = [...demo.querySelectorAll('[data-rate]')];
   const stepButtons = [...demo.querySelectorAll('[data-step]')];
   const resetButton = demo.querySelector('[data-reset]');
 
   let rate = 1.5;
-  let statusTimer = 0;
 
   function clamp(value) {
     const numeric = Number(value);
@@ -30,58 +27,30 @@
     return `${Number(value.toFixed(2))}×`;
   }
 
-  function announce(value) {
-    status.textContent = '';
-    window.clearTimeout(statusTimer);
-    statusTimer = window.setTimeout(() => {
-      status.textContent = `Playback speed ${Number(value.toFixed(2))} times`;
-    }, 20);
-  }
-
-  function updateRail() {
-    if (!rail || !railPlayhead) return;
-
-    const progress = (rate - MIN_RATE) / (MAX_RATE - MIN_RATE);
-    const width = rail.getBoundingClientRect().width;
-    const playheadWidth = 9;
-    const x = Math.max(0, Math.min(width - playheadWidth, progress * width - playheadWidth / 2));
-
-    rail.style.setProperty('--rail-progress', String(progress));
-    railPlayhead.style.setProperty('--rail-x', `${x}px`);
-  }
-
-  function render(announceChange) {
+  function render() {
     output.textContent = format(rate);
     slider.value = String(rate);
     slider.setAttribute('aria-valuetext', `${Number(rate.toFixed(2))} times speed`);
 
-    const progress = (rate - MIN_RATE) / (MAX_RATE - MIN_RATE);
-    slider.style.setProperty('--slider-progress', `${(progress * 100).toFixed(2)}%`);
+    const seconds = Math.round(45 * 60 / rate);
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    status.textContent = `45 min at ${format(rate)} takes ${minutes} min${remainder ? ' ' + remainder + ' sec' : ''}.`;
 
     for (const button of presetButtons) {
       const value = Number(button.dataset.rate);
       button.setAttribute('aria-pressed', String(Math.abs(value - rate) < 0.001));
       button.setAttribute('aria-label', `Set speed to ${format(value)}`);
     }
-
-    updateRail();
-
-    if (announceChange) announce(rate);
   }
 
-  function setRate(value, announceChange = true) {
-    const next = clamp(value);
-    if (next === rate) {
-      render(announceChange);
-      return;
-    }
-
-    rate = next;
-    render(announceChange);
+  function setRate(value) {
+    rate = clamp(value);
+    render();
   }
 
   slider.addEventListener('input', () => {
-    setRate(Number(slider.value), false);
+    setRate(Number(slider.value));
   });
 
   for (const button of presetButtons) {
@@ -128,11 +97,43 @@
     setRate(rate + (isPlus ? STEP : -STEP));
   });
 
-  if ('ResizeObserver' in window && rail) {
-    new ResizeObserver(updateRail).observe(rail);
-  } else {
-    window.addEventListener('resize', updateRail, { passive: true });
+  const services = {
+    netflix: ['#e50914', '#fff', 'Skip intros and recaps or start the next episode. Outside watch pages, the dock shows only the household setting.'],
+    crunchyroll: ['#f47521', '#111318', 'Skip intros and credits or start the next episode automatically.'],
+    primevideo: ['#00a8e1', '#111318', 'Open the full player to skip intros, recaps and credits or dismiss the still-watching prompt.'],
+    youtube: ['#ff0000', '#111318', 'Adjust speed and wheel volume. YouTube handles its own seek shortcuts.'],
+  };
+  const service = document.querySelector('#service');
+  const preview = document.querySelector('#preview');
+  const modes = document.querySelectorAll('[data-mode]');
+  let mode = 'dock';
+
+  function showPreview() {
+    const id = service.value;
+    const [accent, foreground, features] = services[id];
+    const toolbar = mode === 'popup';
+    const filename = toolbar && id === 'youtube' ? 'popup' : `${mode}-${id}`;
+    preview.src = `screenshots/${filename}.png`;
+    preview.width = toolbar ? 356 : 324;
+    preview.alt = service.selectedOptions[0].text + (toolbar ? ' toolbar popup' : ' in-player dock');
+    document.querySelector('#features').textContent = features;
+    document.querySelector('#caption').textContent = toolbar
+      ? 'The toolbar popup is available in the browser extension.'
+      : 'The dock appears in both the Tampermonkey script and the extension.';
+    for (const button of modes) {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    }
+    document.querySelector('#sites').style.setProperty('--service', accent);
+    document.querySelector('#sites').style.setProperty('--foreground', foreground);
   }
 
-  render(false);
+  service.addEventListener('change', showPreview);
+  for (const button of modes) {
+    button.addEventListener('click', () => {
+      mode = button.dataset.mode;
+      showPreview();
+    });
+  }
+  showPreview();
+  render();
 })();

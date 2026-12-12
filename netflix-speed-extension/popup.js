@@ -28,6 +28,7 @@
     siteLabel: document.getElementById('site-label'),
     activeBadge: document.getElementById('active-badge'),
     rate: document.getElementById('rate'),
+    slider: document.getElementById('speed-slider'),
     presets: document.getElementById('presets'),
     minus: document.getElementById('minus'),
     reset: document.getElementById('reset'),
@@ -164,9 +165,14 @@
     }
 
     const enabled = Boolean(state.enabled);
-    elements.minus.disabled = !enabled;
+    elements.slider.disabled = !enabled;
+    elements.slider.value = String(current);
+    elements.slider.setAttribute('aria-valuetext', rate.formatRate(current));
+    const progress = (current - rate.MIN_RATE) / (rate.MAX_RATE - rate.MIN_RATE);
+    elements.slider.style.setProperty('--progress', `${progress * 100}%`);
+    elements.minus.disabled = !enabled || current <= rate.MIN_RATE;
     elements.reset.disabled = !enabled;
-    elements.plus.disabled = !enabled;
+    elements.plus.disabled = !enabled || current >= rate.MAX_RATE;
     elements.siteEnabled.checked = enabled;
     elements.siteEnabledLabel.textContent = `Enable on ${state.site.label}`;
 
@@ -194,6 +200,8 @@
       setStatus('Reload the video tab to reconnect.');
     }
   }
+
+  elements.slider.addEventListener('input', () => applyRate(elements.slider.valueAsNumber));
 
   elements.minus.addEventListener('click', () => {
     applyRate(rate.stepRate(state.rate ?? 1, -1, state.settings.step));
@@ -269,7 +277,7 @@
   }
 
   async function refresh() {
-    if (!tabId) return;
+    if (!tabId || elements.slider.matches(':active')) return;
     try {
       const response = await send({ type: 'speedkeys:get-state' });
       if (response?.ok) {

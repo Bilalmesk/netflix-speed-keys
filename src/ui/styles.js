@@ -6,11 +6,11 @@ function createStylesModule() {
 
     .sk-root {
       --sk-accent: #e50914;
-      --sk-surface: rgba(14, 16, 21, 0.94);
+      --sk-surface: #10191c;
       --sk-surface-raised: rgba(255, 255, 255, 0.055);
       --sk-line: rgba(255, 255, 255, 0.13);
       --sk-text: #ffffff;
-      --sk-muted: rgba(255, 255, 255, 0.62);
+      --sk-muted: #b0c1c4;
       --sk-radius: 16px;
       color: var(--sk-text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -118,9 +118,12 @@ function createStylesModule() {
     .sk-root[data-collapsed="false"] .sk-chevron { transform: rotate(180deg); }
 
     .sk-panel {
-      width: 292px;
+      width: min(324px, calc(100vw - 32px));
       max-height: calc(100vh - 96px);
-      max-height: calc(100dvh - 96px);
+      max-height: calc(100dvh - 126px);
+      scrollbar-width: thin;
+      scrollbar-color: #506568 transparent;
+      color-scheme: dark;
       margin-top: 8px;
       padding: 13px 14px 12px;
       border-radius: var(--sk-radius);
@@ -129,9 +132,10 @@ function createStylesModule() {
 
     .sk-panel[hidden],
     .sk-pill[hidden],
+    .sk-icon[hidden],
     .sk-settings[hidden] { display: none; }
 
-    .sk-root[data-video="false"] :is(.sk-readout, .sk-slider, .sk-presets, .sk-actions, .sk-footer) {
+    .sk-root[data-video="false"] :is(.sk-speed-card, .sk-footer) {
       display: none;
     }
 
@@ -143,9 +147,9 @@ function createStylesModule() {
     }
 
     .sk-title {
-      font-size: 12px;
+      font-size: 15px;
       font-weight: 700;
-      letter-spacing: 0.01em;
+      letter-spacing: -0.02em;
       white-space: nowrap;
     }
 
@@ -154,6 +158,16 @@ function createStylesModule() {
       color: var(--sk-muted);
       font-size: 11px;
       font-weight: 500;
+    }
+
+    .sk-site::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      background: var(--sk-accent);
+      border-radius: 2px;
     }
 
     .sk-icon {
@@ -174,17 +188,33 @@ function createStylesModule() {
     }
 
     .sk-icon:hover { color: var(--sk-text); background: var(--sk-surface-raised); }
-    .sk-collapse { margin-left: auto; }
+    .sk-speed-card :focus-visible {
+      outline-color: #112225;
+    }
+
+    .sk-speed-card {
+      --sk-track: color-mix(in srgb, var(--sk-accent) 76%, #10191c);
+      --sk-text: #112225;
+      --sk-line: #c9d7d0;
+      --sk-muted: #475f61;
+      --sk-surface-raised: white;
+      color: var(--sk-text);
+      background: color-mix(in srgb, var(--sk-accent) 6%, #f5f7f9);
+      border-radius: 15px;
+      padding: 12px;
+      margin-top: 10px;
+    }
 
     .sk-readout {
       display: flex;
-      align-items: baseline;
-      gap: 8px;
-      margin: 8px 0 2px;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+      gap: 3px;
     }
 
     .sk-rate {
-      font-size: 34px;
+      font-size: 42px;
       font-weight: 760;
       line-height: 1.05;
       letter-spacing: -0.035em;
@@ -194,6 +224,7 @@ function createStylesModule() {
     .sk-hint {
       color: var(--sk-muted);
       font-size: 11px;
+      max-width: 100%;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -224,8 +255,8 @@ function createStylesModule() {
         to right,
         var(--sk-accent) 0,
         var(--sk-accent) var(--sk-slider-progress),
-        rgba(255, 255, 255, 0.16) var(--sk-slider-progress),
-        rgba(255, 255, 255, 0.16) 100%
+        #b7cbc5 var(--sk-slider-progress),
+        #b7cbc5 100%
       );
     }
 
@@ -235,9 +266,9 @@ function createStylesModule() {
       width: var(--sk-slider-thumb);
       height: var(--sk-slider-thumb);
       margin-top: calc((var(--sk-slider-track) - var(--sk-slider-thumb)) / 2);
-      border: 2px solid var(--sk-accent);
+      border: 3px solid var(--sk-track);
+      background: white;
       border-radius: 50%;
-      background: #ffffff;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
@@ -245,7 +276,7 @@ function createStylesModule() {
       height: var(--sk-slider-track);
       border: 0;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: #b7cbc5;
     }
 
     .sk-slider::-moz-range-progress {
@@ -258,9 +289,9 @@ function createStylesModule() {
     .sk-slider::-moz-range-thumb {
       width: var(--sk-slider-thumb);
       height: var(--sk-slider-thumb);
-      border: 2px solid var(--sk-accent);
+      border: 3px solid var(--sk-track);
+      background: white;
       border-radius: 50%;
-      background: #ffffff;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
@@ -273,11 +304,11 @@ function createStylesModule() {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 5px;
-      margin: 6px 0 8px;
+      margin: 5px 0 0;
     }
 
     .sk-preset {
-      min-height: 27px;
+      min-height: 33px;
       padding: 3px 0;
       border: 1px solid var(--sk-line);
       border-radius: 7px;
@@ -290,7 +321,7 @@ function createStylesModule() {
       cursor: pointer;
     }
 
-    .sk-preset:hover { background: rgba(255, 255, 255, 0.11); }
+    .sk-preset:hover { background: var(--sk-accent); color: var(--sk-on-accent); }
 
     .sk-root[data-enabled="false"] .sk-pill-rate,
     .sk-root[data-enabled="false"] .sk-rate {
@@ -312,32 +343,48 @@ function createStylesModule() {
     .sk-preset[aria-pressed="true"] {
       border-color: var(--sk-accent);
       background: var(--sk-accent);
-      color: var(--sk-on-accent, #ffffff);
+      color: var(--sk-on-accent);
     }
 
     .sk-actions {
-      display: flex;
+      display: grid;
       align-items: center;
-      gap: 5px;
+      grid-template-columns: 40px minmax(0, 1fr) 40px;
+      gap: 4px;
     }
 
     .sk-action {
-      min-width: 38px;
-      height: 30px;
-      padding: 0 9px;
+      height: 40px;
       border: 1px solid var(--sk-line);
-      border-radius: 7px;
-      background: var(--sk-surface-raised);
+      border-radius: 50%;
+      background: white;
       color: var(--sk-text);
       font: inherit;
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 22px;
       cursor: pointer;
     }
 
-    .sk-action:hover { background: rgba(255, 255, 255, 0.11); }
-    .sk-action--wide { flex: 1; font-size: 11px; font-weight: 600; }
-    .sk-settings-toggle { margin-left: auto; }
+    .sk-action:hover { background: var(--sk-accent); color: var(--sk-on-accent); }
+    .sk-action--wide {
+      height: auto;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .sk-settings-toggle {
+      margin-left: auto;
+      font-family: "Segoe UI Symbol", system-ui, sans-serif;
+      font-size: 18px;
+      color: color-mix(in srgb, var(--sk-accent) 55%, white);
+    }
+
+    .sk-settings-toggle[aria-expanded="true"] {
+      width: auto;
+      padding-inline: 8px;
+      background: color-mix(in srgb, var(--sk-accent) 23%, #172025);
+      font-size: 12px;
+      font-weight: 600;
+    }
 
     .sk-settings {
       display: grid;
@@ -352,15 +399,53 @@ function createStylesModule() {
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      color: var(--sk-muted);
-      font-size: 11px;
+      min-height: 38px;
+      color: #e7f0ea;
+      font-size: 12px;
+    }
+
+    .sk-field {
+      cursor: pointer;
     }
 
     .sk-field input[type="checkbox"] {
-      width: 15px;
-      height: 15px;
+      appearance: none;
+      flex: none;
+      width: 34px;
+      height: 20px;
       margin: 0;
-      accent-color: var(--sk-accent);
+      padding: 3px;
+      border-radius: 20px;
+      background: #64767b;
+      cursor: pointer;
+    }
+
+    .sk-field input:checked {
+      background: var(--sk-accent);
+    }
+
+    .sk-field input::before {
+      content: "";
+      display: block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: white;
+    }
+
+    .sk-field input:checked::before {
+      background: var(--sk-on-accent);
+      transform: translateX(14px);
+    }
+
+    .sk-field input:focus-visible, .sk-group summary:focus-visible {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+
+    @media (forced-colors: active) {
+      .sk-field input[type="checkbox"] { appearance: auto; }
+      .sk-field input::before { display: none; }
     }
 
     .sk-select {
@@ -394,8 +479,15 @@ function createStylesModule() {
       cursor: pointer;
     }
 
+    .sk-close-settings {
+      background: var(--sk-accent);
+      color: var(--sk-on-accent);
+      font-weight: 700;
+      min-height: 34px;
+    }
+
     .sk-reset-settings:hover,
-    .sk-close-settings:hover { background: rgba(255, 255, 255, 0.11); }
+    .sk-close-settings:hover { background: var(--sk-accent); color: var(--sk-on-accent); }
 
     .sk-footer {
       margin-top: 8px;
@@ -419,9 +511,9 @@ function createStylesModule() {
     }
 
     .sk-group {
-      margin-top: 2px;
-      border-top: 1px solid var(--sk-line);
-      padding-top: 8px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #203036;
     }
 
     .sk-group summary {
@@ -430,7 +522,7 @@ function createStylesModule() {
       align-items: center;
       gap: 6px;
       color: var(--sk-text);
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       list-style: none;
@@ -476,9 +568,10 @@ function createStylesModule() {
     }
 
     .sk-household {
-      margin-top: 2px;
-      padding-top: 8px;
-      border-top: 1px solid var(--sk-line);
+      margin-top: 10px;
+      padding: 8px 12px 12px;
+      border-radius: 12px;
+      background: #203036;
     }
 
     .sk-household .sk-field,

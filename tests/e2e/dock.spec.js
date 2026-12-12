@@ -217,6 +217,11 @@ test('dock controls expose accessible names and state', async ({ page }) => {
   const settingsButton = host.locator('[aria-label="StreamCue settings"]');
   await settingsButton.click();
   await expect(settingsButton).toHaveAttribute('aria-expanded', 'true');
+  await expect(host.locator('.sk-speed-card')).toBeHidden();
+  await expect(settingsButton).toHaveText('Back');
+  await settingsButton.click();
+  await expect(host.locator('.sk-speed-card')).toBeVisible();
+  await expect(host.locator('.sk-settings')).toBeHidden();
 });
 
 test('hiding the dock keeps a transient readout available on key presses', async ({ page }) => {

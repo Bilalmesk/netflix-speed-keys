@@ -1,14 +1,16 @@
 body {
   width: 356px;
-  background: #101116;
+  background: #10191c;
+  --track: color-mix(in srgb, var(--sk-accent) 76%, #10191c);
   --highlight: color-mix(in srgb, var(--sk-accent) 70%, white);
-  --surface: #1b1d25;
-  --muted: #b2b6c5;
+  --surface: #19262a;
+  --muted: #b0c1c4;
   font-size: 13px;
 }
 
 .popup {
-  padding: 14px 16px 10px;
+  padding: 12px 16px 9px;
+  background: linear-gradient(160deg, #1c3035, transparent 170px);
 }
 
 .popup-header, .brand, .site-row, .state-actions, .rate-display, .toggle, summary {
@@ -27,7 +29,7 @@ body {
 }
 
 .brand {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 750;
   letter-spacing: -0.5px;
 }
@@ -37,7 +39,7 @@ body {
   align-items: center;
   width: 28px;
   height: 28px;
-  background: var(--highlight);
+  background: var(--sk-accent);
   border-radius: 9px;
   padding-left: 7px;
 }
@@ -45,20 +47,20 @@ body {
 .brand-mark::before, .brand-mark::after {
   content: "";
   border-block: 6px solid transparent;
-  border-left: 8px solid #101116;
+  border-left: 8px solid var(--sk-on-accent, white);
 }
 
 button {
   border: 1px solid var(--sk-line);
   border-radius: 9px;
-  background: #262933;
+  background: #263539;
   min-height: 34px;
   font-size: 12px;
   font-weight: 600;
 }
 
 button:enabled:hover, summary:hover {
-  background: #353945;
+  background: #33464b;
 }
 
 button:enabled:active {
@@ -83,7 +85,7 @@ button:disabled {
 }
 
 .site-row {
-  margin: 14px 2px 12px;
+  margin: 12px 2px;
   font-size: 14px;
   font-weight: 650;
 }
@@ -91,7 +93,8 @@ button:disabled {
 .site-dot {
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sk-accent) 20%, transparent);
 }
 
 .badge {
@@ -106,18 +109,21 @@ button:disabled {
 }
 
 .speed-card {
-  padding: 12px;
-  border: 1px solid var(--sk-line);
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--sk-accent) 17%, transparent), transparent 74%), var(--surface);
+  padding: 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--sk-accent) 6%, #f5f7f9);
+  color: #112225;
+  font-variant-numeric: tabular-nums;
 }
 
 .rate-display {
-  padding: 4px 8px 16px;
+  padding: 0 5px;
   text-align: center;
 }
 
 .rate-display button {
+  background: #fff;
+  border: 1px solid #c6d5d0;
   width: 42px;
   height: 42px;
   border-radius: 50%;
@@ -127,7 +133,7 @@ button:disabled {
 
 .rate {
   display: block;
-  font-size: 44px;
+  font-size: 46px;
   font-weight: 730;
   line-height: 1.12;
   letter-spacing: -2px;
@@ -149,20 +155,69 @@ button:disabled {
   display: contents;
 }
 
-.preset[aria-pressed="true"], .skip-action:enabled {
-  background: var(--highlight);
-  color: #101116;
-  border-color: transparent;
+.speed-card button {
+  background: #fff;
+  color: #15292c;
+  border-color: #c9d7d0;
 }
 
-#reset {
-  color: var(--highlight);
+.speed-card .rate-caption {
+  color: #475f61;
+}
+
+.speed-card :focus-visible {
+  outline-color: #193739;
+}
+
+.speed-card .preset[aria-pressed="true"] {
+  background: var(--sk-accent);
+  border-color: var(--sk-accent);
+  color: var(--sk-on-accent);
+}
+
+.speed-card button:enabled:hover {
+  background: var(--sk-accent);
+  color: #10191c;
+}
+
+#speed-slider {
+  appearance: none;
+  display: block;
+  margin: 5px 0 9px;
+  width: 100%;
+  height: 26px;
   background: transparent;
+  cursor: pointer;
 }
 
-#reset:enabled:hover, .preset[aria-pressed="true"]:enabled:hover, .skip-action:enabled:hover {
+#speed-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--sk-accent) var(--progress), #b7cbc5 var(--progress));
+}
+
+#speed-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
   background: white;
-  color: #101116;
+  border-radius: 50%;
+  border: 3px solid var(--track);
+}
+
+#speed-slider:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.skip-action:enabled {
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
+}
+
+.skip-action:enabled:hover {
+  filter: brightness(1.1);
 }
 
 .toggle {
@@ -198,12 +253,12 @@ button:disabled {
 }
 
 .toggle input:checked {
-  background: var(--highlight);
+  background: var(--sk-accent);
 }
 
 .toggle input:checked::before {
   transform: translateX(100%);
-  background: #101116;
+  background: var(--sk-on-accent);
 }
 
 @media (forced-colors: active) {
@@ -277,7 +332,7 @@ details[open] summary::after {
 }
 
 .popup-footer {
-  margin-top: 10px;
+  margin-top: 6px;
   text-align: right;
   font-size: 11px;
 }

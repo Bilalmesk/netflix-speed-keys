@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#070a12" />
+    <meta name="theme-color" content="#10191c" />
     <title>StreamCue — speed, skip, and binge controls for four streaming players</title>
     <meta
       name="description"
-      content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Change the pace; the captions keep up. Userscript and Chrome extension."
+      content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Captions stay in sync. Userscript and Chrome extension."
     />
     <meta name="author" content="StreamCue" />
-    <link rel="canonical" href="https://bilalmesk.github.io/netflix-speed-keys/" />
+    <link rel="canonical" href="https://bilalmesk.github.io/streamcue/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="StreamCue" />
@@ -20,13 +20,11 @@
       property="og:description"
       content="A draggable speed dock for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay on the video clock."
     />
-    <meta property="og:url" content="https://bilalmesk.github.io/netflix-speed-keys/" />
+    <meta property="og:url" content="https://bilalmesk.github.io/streamcue/" />
     <meta
       property="og:image"
-      content="https://bilalmesk.github.io/netflix-speed-keys/screenshots/dock-expanded.png"
+      content="https://bilalmesk.github.io/streamcue/lake.jpg"
     />
-    <meta property="og:image:width" content="1280" />
-    <meta property="og:image:height" content="800" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="StreamCue — watch at your speed" />
     <meta
@@ -35,7 +33,7 @@
     />
     <meta
       name="twitter:image"
-      content="https://bilalmesk.github.io/netflix-speed-keys/screenshots/dock-expanded.png"
+      content="https://bilalmesk.github.io/streamcue/lake.jpg"
     />
 
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -51,530 +49,125 @@
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-
-    <header class="site-header">
-      <div class="shell header-inner">
-        <a class="brand" href="./" aria-label="StreamCue home">
-          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-            <path d="M4 8h9M4 14h13M4 20h8" />
-            <path d="M21 8l5 6-5 6" />
-          </svg>
-          <span class="brand-name">Stream<span class="brand-studio">Cue</span></span>
-        </a>
-
-        <nav class="site-nav" aria-label="Primary">
-          <a href="#dock">The dock</a>
-          <a href="#sites">Sites</a>
-          <a href="#popup">Popup</a>
-          <a href="#install">Install</a>
-          <a href="#questions">Questions</a>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="shell bar">
+        <a class="brand" href="./"><i aria-hidden="true"></i>StreamCue</a>
+        <nav aria-label="Main">
+          <a href="#dock">Speed demo</a>
+          <a href="#sites">Players</a>
+          <a href="#questions">FAQ</a>
         </nav>
-
-        <div class="header-actions">
-          <a
-            class="github-link"
-            href="https://github.com/Bilalmesk/netflix-speed-keys"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="StreamCue on GitHub"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 2.6a9.4 9.4 0 0 0-3 18.3c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7 1 .7 2v2.9c0 .3.2.6.7.5a9.4 9.4 0 0 0-3-18.3Z"
-              />
-            </svg>
-          </a>
-          <a class="button button--small" href="#install">Get the script</a>
-        </div>
+        <a class="button" href="#install">Get StreamCue</a>
       </div>
     </header>
-
     <main id="main">
-      <section class="hero" aria-labelledby="hero-title">
+      <section class="hero" id="dock">
         <div class="shell hero-grid">
-          <div class="hero-copy">
-            <p class="version-line">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>v3.0.2</span>
-            </p>
-
-            <h1 id="hero-title">Watch at your speed. <br />Read at the same time.</h1>
-
-            <p class="lede">
-              Set playback speed, skip intros, and automate episode transitions on Netflix, Crunchyroll,
-              Prime Video, and YouTube. Available as a userscript or browser extension.
-            </p>
-
-            <div class="hero-actions">
-              <a
-                class="button"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js"
-              >
-                Install userscript
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
-                </svg>
-              </a>
-              <a class="text-link" href="#dock">
-                Try the dock
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M4 10h12m0 0-5-5m5 5-5 5" />
-                </svg>
-              </a>
+          <div class="intro">
+            <h1>Watch at<br />your speed.</h1>
+            <p>Fine-tune playback from 0.25× to 4×, skip intros and keep captions in sync. One dock for Netflix, Crunchyroll, Prime Video and YouTube.</p>
+            <div class="actions">
+              <a class="button" href="https://github.com/Bilalmesk/streamcue/raw/refs/heads/main/netflix-speed.user.js">Install userscript</a>
+              <a class="outline" href="#extension">Get extension</a>
             </div>
-
-            <dl class="hero-facts">
-              <div>
-                <dt>range</dt>
-                <dd>0.25×–4×</dd>
-              </div>
-              <div>
-                <dt>sync</dt>
-                <dd>video clock</dd>
-              </div>
-              <div>
-                <dt>trackers</dt>
-                <dd>none</dd>
-              </div>
-            </dl>
           </div>
-
-          <div class="hero-demo">
-            <div
-              class="demo-frame"
-              id="demo"
-              role="group"
-              aria-label="Interactive StreamCue dock demo"
-              aria-describedby="demo-hint"
-              tabindex="0"
-            >
-              <div class="demo-chrome">
-                <span class="demo-label"><span class="live-dot" aria-hidden="true"></span> demo player</span>
-                <span class="demo-site">YouTube</span>
+          <div id="demo" role="group" aria-label="Interactive playback speed demo" tabindex="0">
+            <div class="demo-head"><strong>Try the speed controls</strong><button data-reset>Reset</button></div>
+            <div class="console">
+              <div class="reader">
+                <button data-step="-1" aria-label="Slow down">−</button>
+                <output id="demo-rate">1.5×</output>
+                <button data-step="1" aria-label="Speed up">+</button>
               </div>
-
-              <div class="demo-screen">
-                <div class="demo-still" aria-hidden="true">
-                  <span class="frame-mark">014</span>
-                  <span class="frame-format">16:9</span>
-                  <span class="frame-arc"></span>
-                  <span class="frame-slash"></span>
-                </div>
-                <div class="demo-caption" aria-hidden="true">
-                  <span class="caption-index">CC</span>
-                  <span class="caption-line">The captions stay on the clock.</span>
-                </div>
-                <div class="demo-timeline">
-                  <span class="timecode">01:14</span>
-                  <div class="rail" aria-hidden="true">
-                    <span class="rail-fill"></span>
-                    <span class="rail-playhead"></span>
-                  </div>
-                  <span class="timecode">01:32</span>
-                </div>
-              </div>
-
-              <div class="demo-dock" aria-label="Demo playback speed controls">
-                <div class="dock-head">
-                  <span class="dock-title">StreamCue <span class="dock-site">YouTube</span></span>
-                  <span class="dock-state">open</span>
-                </div>
-
-                <div class="dock-readout">
-                  <output id="demo-rate" class="dock-rate">1.5×</output>
-                  <span class="dock-sync">subtitles in sync</span>
-                </div>
-
-                <input
-                  id="demo-slider"
-                  class="dock-slider"
-                  type="range"
-                  min="0.25"
-                  max="4"
-                  step="0.05"
-                  value="1.5"
-                  aria-label="Demo playback speed"
-                />
-
-                <div class="dock-presets" role="group" aria-label="Speed presets">
-                  <button type="button" data-rate="0.5">0.5×</button>
-                  <button type="button" data-rate="0.75">0.75×</button>
-                  <button type="button" data-rate="1">1×</button>
-                  <button type="button" data-rate="1.25">1.25×</button>
-                  <button type="button" data-rate="1.5" aria-pressed="true">1.5×</button>
-                  <button type="button" data-rate="1.75">1.75×</button>
-                  <button type="button" data-rate="2">2×</button>
-                </div>
-
-                <div class="dock-actions">
-                  <button type="button" data-step="-1" aria-label="Slow down">−</button>
-                  <button type="button" data-reset>Reset</button>
-                  <button type="button" data-step="1" aria-label="Speed up">+</button>
-                </div>
-
-                <p class="dock-hint" id="demo-hint">
-                  <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> while this demo has focus
-                </p>
+              <input type="range" id="demo-slider" min="0.25" max="4" step="0.05" value="1.5" aria-label="Playback speed" />
+              <div class="presets">
+                <button data-rate="0.5">0.5×</button>
+                <button data-rate="0.75">0.75×</button>
+                <button data-rate="1">1×</button>
+                <button data-rate="1.25">1.25×</button>
+                <button data-rate="1.5">1.5×</button>
+                <button data-rate="1.75">1.75×</button>
+                <button data-rate="2">2×</button>
+                <button data-rate="3">3×</button>
               </div>
             </div>
-
-            <p class="demo-note">
-              A live mock of the dock. The real one runs inside your player.
-            </p>
-            <p id="demo-status" class="visually-hidden" aria-live="polite"></p>
-            <noscript>
-              <p class="demo-note">The demo needs JavaScript. The install links below still work.</p>
-            </noscript>
+            <p id="demo-status" role="status">A 45-minute episode takes 30 minutes.</p>
           </div>
         </div>
       </section>
-
-      <div class="speed-strip" aria-hidden="true">
-        <div class="shell speed-strip-inner">
-          <span>0.25×</span>
-          <span class="strip-rule"></span>
-          <span>1×</span>
-          <span class="strip-rule"></span>
-          <span>2×</span>
-          <span class="strip-rule"></span>
-          <span>4×</span>
-        </div>
-      </div>
-
-      <section id="dock" class="section section--dock" aria-labelledby="dock-title">
-        <div class="shell">
-          <div class="section-head">
-            <p class="section-label"><span aria-hidden="true"></span> the dock</p>
-            <h2 id="dock-title">A control surface,<br />not a settings menu.</h2>
-            <p class="section-lede">
-              The pill stays out of the way. Open it for presets, a slider, and fine steps.
-              Drag it where you want it; it remembers.
-            </p>
+      <section class="shell split showcase" id="sites">
+        <div id="popup">
+          <h2>Inside your player</h2>
+          <p>Click the speed pill on the video to open the dock. Drag the grip to move it. The gear opens settings in the same space, and Back returns to speed controls.</p>
+          <label for="service">Choose a player</label>
+          <select id="service">
+            <option value="netflix">Netflix</option>
+            <option value="crunchyroll">Crunchyroll</option>
+            <option value="primevideo">Prime Video</option>
+            <option value="youtube">YouTube</option>
+          </select>
+          <p id="features" aria-live="polite">Skip intros and recaps or start the next episode. Outside watch pages, the dock shows only the household setting.</p>
+          <div class="modes" role="group" aria-label="Preview interface">
+            <button data-mode="dock" aria-pressed="true">In-player dock</button>
+            <button data-mode="popup" aria-pressed="false">Toolbar popup</button>
           </div>
-
-          <div class="dock-states">
-            <figure class="state">
-              <div class="state-visual" aria-hidden="true">
-                <div class="mini-pill">
-                  <span class="mini-grip"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                  <span class="mini-dot mini-dot--youtube"></span>
-                  <span class="mini-rate">1.5×</span>
-                  <span class="mini-chevron">⌄</span>
-                </div>
-              </div>
-              <figcaption>
-                <span class="state-name">collapsed</span>
-                <span class="state-copy">The current speed stays visible, even when the controls are closed.</span>
-              </figcaption>
-            </figure>
-
-            <figure class="state">
-              <div class="state-visual state-visual--open" aria-hidden="true">
-                <div class="mini-panel">
-                  <div class="mini-panel-head"><span>StreamCue</span><span class="mini-site">YouTube</span></div>
-                  <div class="mini-panel-rate">1.5×</div>
-                  <div class="mini-slider"><span></span></div>
-                  <div class="mini-presets"><i></i><i></i><i class="is-active"></i><i></i></div>
-                  <div class="mini-actions"><i>−</i><i>Reset</i><i>+</i></div>
-                </div>
-              </div>
-              <figcaption>
-                <span class="state-name">open</span>
-                <span class="state-copy">Presets, a native slider, a reset, and a settings gear in one panel.</span>
-              </figcaption>
-            </figure>
-
-            <figure class="state">
-              <div class="state-visual" aria-hidden="true">
-                <div class="mini-pill mini-pill--off">
-                  <span class="mini-grip"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                  <span class="mini-dot"></span>
-                  <span class="mini-rate">Off</span>
-                  <span class="mini-chevron">⌄</span>
-                </div>
-              </div>
-              <figcaption>
-                <span class="state-name">off</span>
-                <span class="state-copy">Turn a site off without losing the speed you saved for it.</span>
-              </figcaption>
-            </figure>
-          </div>
+          <p id="caption">The dock appears in both the Tampermonkey script and the extension.</p>
         </div>
+        <figure>
+          <img id="preview" src="screenshots/dock-netflix.png" alt="Netflix in-player dock" width="324" />
+        </figure>
       </section>
-
-      <section id="sites" class="section section--sites" aria-labelledby="sites-title">
-        <div class="shell">
-          <div class="section-head section-head--split">
-            <div>
-              <p class="section-label"><span aria-hidden="true"></span> the sites</p>
-              <h2 id="sites-title">Four players.<br />One set of keys.</h2>
-            </div>
-            <p class="section-lede">
-              The dock adapts to each player's DOM. The shortcuts don't. One script,
-              four watch pages.
-            </p>
-          </div>
-
-          <div class="site-strip">
-            <article class="site-cell site-cell--netflix">
-              <div class="site-film" aria-hidden="true"></div>
-              <div class="site-head">
-                <span class="site-dot" aria-hidden="true"></span>
-                <h3>Netflix</h3>
-              </div>
-              <p>Watch pages. Hidden preview videos are ignored.</p>
-              <span class="site-note">/watch/…</span>
-            </article>
-
-            <article class="site-cell site-cell--crunchyroll">
-              <div class="site-film" aria-hidden="true"></div>
-              <div class="site-head">
-                <span class="site-dot" aria-hidden="true"></span>
-                <h3>Crunchyroll</h3>
-              </div>
-              <p>The player badge may say 1×; the video rate is what matters.</p>
-              <span class="site-note">/watch/…</span>
-            </article>
-
-            <article class="site-cell site-cell--prime">
-              <div class="site-film" aria-hidden="true"></div>
-              <div class="site-head">
-                <span class="site-dot" aria-hidden="true"></span>
-                <h3>Prime Video</h3>
-              </div>
-              <p>Active only while the full player is open, not on title pages.</p>
-              <span class="site-note">/detail/…</span>
-            </article>
-
-            <article class="site-cell site-cell--youtube">
-              <div class="site-film" aria-hidden="true"></div>
-              <div class="site-head">
-                <span class="site-dot" aria-hidden="true"></span>
-                <h3>YouTube</h3>
-              </div>
-              <p>Watch pages, including SPA navigation from search or home.</p>
-              <span class="site-note">/watch</span>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="details" class="section section--details" aria-labelledby="details-title">
-        <div class="shell details-grid">
-          <div class="details-intro">
-            <p class="section-label"><span aria-hidden="true"></span> the details</p>
-            <h2 id="details-title">Small decisions,<br />made carefully.</h2>
-            <p class="section-lede">
-              The parts you notice when a tool is used every day.
-            </p>
-          </div>
-
-          <div class="detail-list">
-            <article class="detail">
-              <div class="detail-icon" aria-hidden="true">
-                <svg viewBox="0 0 32 32">
-                  <rect x="4" y="9" width="9" height="14" rx="2" />
-                  <rect x="15" y="9" width="9" height="14" rx="2" />
-                  <rect x="26" y="12" width="3" height="8" rx="1.5" />
-                </svg>
-              </div>
-              <div>
-                <h3>Keyboard first</h3>
-                <p>
-                  <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> work without opening the dock.
-                  Numpad and the physical <kbd>=</kbd> key too.
-                </p>
-              </div>
-            </article>
-
-            <article class="detail">
-              <div class="detail-icon" aria-hidden="true">
-                <svg viewBox="0 0 32 32">
-                  <path d="M5 8h22M5 16h22M5 24h22" />
-                  <rect x="9" y="12" width="11" height="8" rx="1.5" />
-                </svg>
-              </div>
-              <div>
-                <h3>Captions on the clock</h3>
-                <p>
-                  The player draws captions from the video's own timestamp. Change the
-                  rate and they move with it; the script never edits subtitle tracks.
-                </p>
-              </div>
-            </article>
-
-            <article class="detail">
-              <div class="detail-icon" aria-hidden="true">
-                <svg viewBox="0 0 32 32">
-                  <path d="M6 10h20M6 16h20M6 22h20" />
-                  <circle cx="11" cy="10" r="2.5" />
-                  <circle cx="21" cy="16" r="2.5" />
-                  <circle cx="15" cy="22" r="2.5" />
-                </svg>
-              </div>
-              <div>
-                <h3>Settings that stick</h3>
-                <p>
-                  Key step, dock visibility, start collapsed, and per-site on/off. The
-                  extension syncs them with Chrome; the userscript keeps them local.
-                </p>
-              </div>
-            </article>
-
-            <article class="detail">
-              <div class="detail-icon" aria-hidden="true">
-                <svg viewBox="0 0 32 32">
-                  <path d="M6 10h20M6 16h20M6 22h20" />
-                  <circle cx="11" cy="10" r="2.5" />
-                  <circle cx="21" cy="16" r="2.5" />
-                  <circle cx="15" cy="22" r="2.5" />
-                </svg>
-              </div>
-              <div>
-                <h3>Binge automation</h3>
-                <p>
-                  The dock clicks the site's own Skip Intro, Skip Recap, and Next Episode
-                  buttons for you — each toggleable, plus <kbd>S</kbd> to skip the intro
-                  and <kbd>J</kbd>/<kbd>L</kbd> to jump ten seconds. Wheel volume and
-                  double-click fullscreen round out the player.
-                </p>
-              </div>
-            </article>
-
-            <article class="detail">
-              <div class="detail-icon" aria-hidden="true">
-                <svg viewBox="0 0 32 32">
-                  <path d="M16 4 6 8v7c0 7 4.5 11 10 13 5.5-2 10-6 10-13V8Z" />
-                  <path d="m11.5 16 3 3 6-6" />
-                </svg>
-              </div>
-              <div>
-                <h3>Private by default</h3>
-                <p>
-                  StreamCue collects no viewing history. Speed and settings stay in
-                  local or synced browser storage.
-                </p>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="popup" class="section" aria-labelledby="popup-title">
-        <div class="shell">
-          <div class="section-head">
-            <p class="section-label"><span aria-hidden="true"></span> extension popup</p>
-            <h2 id="popup-title">Controls for each player</h2>
-            <p class="section-lede">
-              Open StreamCue from the toolbar to adjust speed, choose a preset, or turn
-              controls off for the current site. The skip button follows the action available in the player.
-            </p>
-          </div>
-          <div class="popup-gallery">
-            <figure>
-              <img src="screenshots/popup-netflix.png" alt="Netflix popup with Skip intro and household settings" loading="lazy" width="356" height="524" />
-              <figcaption><strong>Netflix</strong>Skip intros and recaps or start the next episode. Outside watch pages, only the household setting appears.</figcaption>
-            </figure>
-            <figure>
-              <img src="screenshots/popup-crunchyroll.png" alt="Crunchyroll speed presets and auto-skip controls" loading="lazy" width="356" height="471" />
-              <figcaption><strong>Crunchyroll</strong>Skip intros and credits, then choose whether to start the next episode automatically.</figcaption>
-            </figure>
-            <figure>
-              <img src="screenshots/popup-primevideo.png" alt="Prime Video playback controls and skip action" loading="lazy" width="356" height="471" />
-              <figcaption><strong>Prime Video</strong>Open the full player to skip intros, recaps, and credits or dismiss the still-watching prompt.</figcaption>
-            </figure>
-            <figure>
-              <img src="screenshots/popup.png" alt="YouTube popup with the 1.25× preset selected" loading="lazy" width="356" height="380" />
-              <figcaption><strong>YouTube</strong>Step up or down, pick a preset, or reset to 1×. YouTube handles its own J and L shortcuts.</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section id="install" class="section section--install" aria-labelledby="install-title">
-        <div class="shell">
-          <div class="section-head">
-            <p class="section-label"><span aria-hidden="true"></span> install</p>
-            <h2 id="install-title">Install StreamCue</h2>
-            <p class="section-lede">
-              Use Tampermonkey for the userscript or load the extension in Brave, Chrome,
-              or Edge for a toolbar popup and synced settings. On Netflix browse pages, the
-              toolbar popup opens directly to the household setting. The in-page dock shows the same setting when expanded.
-            </p>
-          </div>
-
-          <div class="install-grid">
-            <article class="install-panel install-panel--primary">
-              <div class="install-head">
-                <span class="install-tag">recommended</span>
-                <h3>Userscript</h3>
-                <p>One file, Tampermonkey, and you're watching.</p>
-              </div>
-              <ol class="install-steps">
-                <li><span>Install Tampermonkey.</span></li>
-                <li><span>Choose Install userscript and confirm in Tampermonkey.</span></li>
-                <li><span>Open a video and press <kbd>+</kbd>.</span></li>
-              </ol>
-              <a
-                class="button button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js"
-              >
-                Install userscript
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
-                </svg>
-              </a>
-              <p class="install-note">
-                Imported an older copy? Install this version once to enable updates from GitHub. Tampermonkey lists it as Netflix Speed Keys.
-              </p>
-            </article>
-
-            <article class="install-panel">
-              <div class="install-head">
-                <span class="install-tag install-tag--quiet">power option</span>
-                <h3>Extension</h3>
-                <p>Popup, options page, and settings that sync.</p>
-              </div>
-              <ol class="install-steps">
-                <li><span>Download and unzip the extension.</span></li>
-                <li><span>Open <code>brave://extensions</code>, <code>chrome://extensions</code>, or <code>edge://extensions</code> and enable Developer mode.</span></li>
-                <li><span>Load unpacked, then reload the video tab.</span></li>
-              </ol>
-              <a
-                class="button button--outline button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.2/streamcue-3.0.2.zip"
-                download
-              >
-                Download extension
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
-                </svg>
-              </a>
-              <p class="install-note">
-                Chrome, Edge, Brave, or another Chromium browser.
-              </p>
-            </article>
-          </div>
-
-          <p class="install-footnote">
-            Install one, not both. Both control the same video element.
-            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2" target="_blank" rel="noreferrer">View the release notes</a>.
-          </p>
-        </div>
-      </section>
-
-      <section id="questions" class="section section--questions" aria-labelledby="questions-title">
-        <div class="shell questions-grid">
+      <section class="band">
+        <div class="shell split">
           <div>
-            <p class="section-label"><span aria-hidden="true"></span> questions</p>
-            <h2 id="questions-title">The things people ask.</h2>
-            <p class="section-lede">
-              Short answers. The long version is in the
-              <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">repository</a>.
-            </p>
+            <h2>Set your defaults</h2>
+            <p>Choose a speed step, start with the dock collapsed, or hide it while keeping keyboard controls. Open Binge or Player for the options supported by your service.</p>
+            <img class="settings" src="screenshots/dock-settings.png" alt="Netflix in-player settings with site, speed step and dock switches" width="324" loading="lazy" />
           </div>
-
+          <div>
+            <h2>Keyboard shortcuts</h2>
+            <dl>
+              <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Change speed by your chosen step</dd></div>
+              <div><dt><kbd>0</kbd></dt><dd>Reset to normal speed</dd></div>
+              <div><dt><kbd>S</kbd></dt><dd>Skip an available intro, recap or credits</dd></div>
+              <div><dt><kbd>J</kbd> <kbd>L</kbd></dt><dd>Seek back or forward 10 seconds</dd></div>
+            </dl>
+            <p>YouTube keeps its own seek shortcuts. Scroll over the player to adjust volume. On Netflix, Crunchyroll and Prime Video, double-click for fullscreen.</p>
+          </div>
+        </div>
+      </section>
+      <section id="install" class="shell">
+        <h2>Install StreamCue</h2>
+        <p>Choose one version to avoid duplicate controls.</p>
+        <div class="install-grid">
+          <article>
+            <h3>Tampermonkey userscript</h3>
+            <p>The in-player dock with settings saved locally for each service.</p>
+            <ol>
+              <li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a> in your browser.</li>
+              <li>Open the userscript below and confirm Install or Update.</li>
+              <li>Reload the video tab and click the speed pill.</li>
+            </ol>
+            <a class="button" href="https://github.com/Bilalmesk/streamcue/raw/refs/heads/main/netflix-speed.user.js">Install userscript</a>
+            <p>Listed as Netflix Speed Keys for compatibility. Update an older manual import once to receive future GitHub updates.</p>
+          </article>
+          <article id="extension">
+            <h3>Browser extension</h3>
+            <p>The same dock, plus a toolbar popup and synced preferences for Brave, Chrome and Edge.</p>
+            <ol>
+              <li>Download and extract the ZIP.</li>
+              <li>Open your browser’s Extensions page and enable Developer mode.</li>
+              <li>Select Load unpacked, choose the folder containing manifest.json and reload your video tab.</li>
+            </ol>
+            <a class="button" href="https://github.com/Bilalmesk/streamcue/releases/download/v3.1.0/streamcue-3.1.0.zip">Download extension</a>
+            <p>Updating? Replace the files in your existing folder and click Reload on the extension card.</p>
+          </article>
+        </div>
+      </section>
+      <section id="questions" class="band">
+        <div class="shell split">
+          <h2>Questions</h2>
           <div class="faq">
             <details>
               <summary>Will subtitles stay in sync?</summary>
@@ -617,10 +210,7 @@
             <details>
               <summary>What is the Netflix household check option?</summary>
               <p>
-                An optional, off-by-default workaround for the "streaming from another
-                household" block. It patches Netflix's GraphQL responses in your browser
-                so the interstitial never renders. Nothing is sent anywhere, but it is an
-                unofficial change to how Netflix's player behaves — use at your own risk.
+                This unofficial option is off by default. On Netflix browse pages, expand the dock to find the household setting. During playback, open the gear menu.
               </p>
             </details>
             <details>
@@ -628,7 +218,7 @@
               <p>
                 No analytics, accounts, or remote configuration. Speed lives in
                 <code>localStorage</code>; extension settings use <code>chrome.storage.sync</code>.
-                Read the <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">privacy note</a>.
+                Read the <a href="https://github.com/Bilalmesk/streamcue/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">privacy note</a>.
               </p>
             </details>
             <details>
@@ -643,31 +233,14 @@
         </div>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <div class="shell footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="./" aria-label="StreamCue home">
-            <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-              <path d="M4 8h9M4 14h13M4 20h8" />
-              <path d="M21 8l5 6-5 6" />
-            </svg>
-            <span class="brand-name">Stream<span class="brand-studio">Cue</span></span>
-          </a>
-          <p>A speed dock for people who watch closely.</p>
-        </div>
-
-        <nav class="footer-nav" aria-label="Footer">
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">GitHub</a>
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2" target="_blank" rel="noreferrer">Release</a>
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a>
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
-        </nav>
-
-        <p class="footer-meta">v3.0.2 <span aria-hidden="true">/</span> no trackers</p>
-      </div>
+    <footer class="shell bar">
+      <a class="brand" href="./"><i aria-hidden="true"></i>StreamCue</a>
+      <a href="https://github.com/Bilalmesk/streamcue">GitHub</a>
+      <a href="https://github.com/Bilalmesk/streamcue/releases/tag/v3.1.0">v3.1.0</a>
+      <a href="https://github.com/Bilalmesk/streamcue/blob/main/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/Bilalmesk/streamcue/blob/main/LICENSE">MIT License</a>
+      <a href="https://images.unsplash.com/photo-1470770841072-f978cf4d019e">Photo · Unsplash</a>
     </footer>
-
-    <script src="site.js" defer></script>
+    <script src="site.js"></script>
   </body>
 </html>
