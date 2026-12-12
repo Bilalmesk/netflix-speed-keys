@@ -1,8 +1,8 @@
-# Chrome Web Store prep — BingeKit
+# Chrome Web Store prep — StreamCue
 
 ## Listing
 
-**Name:** BingeKit  
+**Name:** StreamCue
 **Short description (132 chars max):**  
 Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube. Subtitles stay in sync.
 
@@ -11,7 +11,7 @@ Speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTu
 
 **Detailed description:**
 
-BingeKit puts playback speed and the site's own skip buttons where you can see them.
+StreamCue puts playback speed and the site's own skip buttons where you can see them.
 
 Open the compact pill on Netflix, Crunchyroll, Prime Video, or YouTube and get a draggable dock with presets, a slider, fine `0.05×` steps, and one-click reset. Binge automation can click the site's own **Skip intro**, **Skip recap**, **Skip credits**, **Next episode**, and **"still watching"** controls, each with its own switch, and matches localized labels in nine UI languages.
 
@@ -73,7 +73,7 @@ They need host access to find the page's `<video>` element, change its playback 
 | `icons/icon128.png` | Present |
 | Screenshot 1280×800 — dock | `docs/screenshots/dock-expanded.png` |
 | Screenshot 1280×800 — options | `docs/screenshots/options.png` |
-| Screenshot — popup | `docs/screenshots/popup.png` (320×370; compose a 1280×800 store capture) |
+| Screenshot — popup | `docs/screenshots/popup.png` (320×419; compose a 1280×800 store capture) |
 | Privacy policy URL | Publish `PRIVACY.md` |
 | ZIP | Exclude `.git/`, `node_modules/`, tests, docs, and `CHROMEWEBSTORE.md` |
 
@@ -92,6 +92,7 @@ No login is required for the YouTube test. Netflix, Crunchyroll, and Prime Video
 
 ## Version history
 
+- **3.0.1** — Renamed to StreamCue. The Netflix popup opens directly to the household setting outside watch pages and shows playback controls on watch pages.
 - **3.0.0** — BingeKit rename. Multilingual skip matching, expanded skip-control discovery, Crunchyroll cross-origin player support, Netflix household switch on ordinary pages and in the popup, popup binge controls, YouTube wheel volume, Netflix double-click fullscreen.
 - **2.0.0** — Initial store candidate. Dock, presets, slider, settings, YouTube support, popup/options, synced preferences.
 

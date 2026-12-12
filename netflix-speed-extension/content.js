@@ -2239,6 +2239,10 @@ function createStylesModule() {
     .sk-pill[hidden],
     .sk-settings[hidden] { display: none; }
 
+    .sk-root[data-video="false"] :is(.sk-readout, .sk-slider, .sk-presets, .sk-actions, .sk-footer) {
+      display: none;
+    }
+
     .sk-header {
       display: flex;
       align-items: center;
@@ -2629,7 +2633,7 @@ function createStylesModule() {
 'use strict';
 
 function createDockModule() {
-  const BRAND = 'BingeKit';
+  const BRAND = 'StreamCue';
 
   function createDock({
     site,
@@ -3059,7 +3063,7 @@ function createDockModule() {
     const collapseButton = element('button', {
       type: 'button',
       className: 'sk-icon sk-collapse',
-      'aria-label': 'Collapse speed controls',
+      'aria-label': 'Collapse controls',
       text: '⌄',
     });
     collapseButton.addEventListener('click', collapse);
@@ -3382,10 +3386,21 @@ function createDockModule() {
     function setVideo(value) {
       const next = Boolean(value);
       if (next === hasVideo) return;
+      const focus = shadow.activeElement;
+      const focusInPlayback = panel.contains(focus) && !header.contains(focus)
+        && !householdControl?.contains(focus);
       hasVideo = next;
       root.dataset.video = String(hasVideo);
+      panel.setAttribute('aria-label', next ? 'Playback speed controls' : 'Netflix household');
+      if (!next) {
+        settingsPanel.hidden = true;
+        settingsToggle.setAttribute('aria-expanded', 'false');
+      }
       renderEnabledState();
       renderVisibility();
+      if (!next && focusInPlayback) {
+        checkboxInputs.get('sk-household-bypass')?.focus();
+      }
     }
 
     function setSettings(next) {
@@ -3940,7 +3955,7 @@ function createHostModule() {
     });
 
     const ready = app.start().catch((error) => {
-      if (globalThis.console?.warn) console.warn('[BingeKit] start failed', error);
+      if (globalThis.console?.warn) console.warn('[StreamCue] start failed', error);
     });
 
     // Popup-facing skip: resolves with the clicked action on a normal page and
@@ -3985,7 +4000,7 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
       if (!message || typeof message.type !== 'string') return false;
 
       if (message.type === 'speedkeys:get-state') {
-        host.ready.then(async () => {
+        host.ready.then(() => {
           const state = host.app.getState();
           sendResponse({
             ok: true,
@@ -3998,6 +4013,7 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
             binge: Array.isArray(host.site.binge) ? host.site.binge : [],
             rate: state.rate,
             settings: state.settings,
+            watchPage: host.site.isWatchPath(speedKeysExtensionWindow.location.pathname),
             active: state.active,
             video: state.video,
             enabled: state.enabled,

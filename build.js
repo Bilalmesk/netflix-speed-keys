@@ -5,7 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const root = __dirname;
-const VERSION = '3.0.0';
+const VERSION = '3.0.1';
 
 const CORE_MODULES = [
   'src/core/rate.js',
@@ -32,8 +32,8 @@ const USERSCRIPT_METADATA = `// ==UserScript==
 // @name         Netflix Speed Keys
 // @namespace    https://github.com/local/netflix-speed-keys
 // @version      ${VERSION}
-// @description  BingeKit — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
-// @author       BingeKit
+// @description  StreamCue — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
+// @author       StreamCue
 // @match        https://www.netflix.com/*
 // @match        https://www.crunchyroll.com/*
 // @match        https://static.crunchyroll.com/*

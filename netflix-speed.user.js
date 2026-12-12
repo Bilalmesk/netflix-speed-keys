@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Netflix Speed Keys
 // @namespace    https://github.com/local/netflix-speed-keys
-// @version      3.0.0
-// @description  BingeKit — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
-// @author       BingeKit
+// @version      3.0.1
+// @description  StreamCue — speed, skip, and binge controls for Netflix, Crunchyroll, Prime Video, and YouTube.
+// @author       StreamCue
 // @match        https://www.netflix.com/*
 // @match        https://www.crunchyroll.com/*
 // @match        https://static.crunchyroll.com/*
@@ -2253,6 +2253,10 @@ function createStylesModule() {
     .sk-pill[hidden],
     .sk-settings[hidden] { display: none; }
 
+    .sk-root[data-video="false"] :is(.sk-readout, .sk-slider, .sk-presets, .sk-actions, .sk-footer) {
+      display: none;
+    }
+
     .sk-header {
       display: flex;
       align-items: center;
@@ -2643,7 +2647,7 @@ function createStylesModule() {
 'use strict';
 
 function createDockModule() {
-  const BRAND = 'BingeKit';
+  const BRAND = 'StreamCue';
 
   function createDock({
     site,
@@ -3073,7 +3077,7 @@ function createDockModule() {
     const collapseButton = element('button', {
       type: 'button',
       className: 'sk-icon sk-collapse',
-      'aria-label': 'Collapse speed controls',
+      'aria-label': 'Collapse controls',
       text: '⌄',
     });
     collapseButton.addEventListener('click', collapse);
@@ -3396,10 +3400,21 @@ function createDockModule() {
     function setVideo(value) {
       const next = Boolean(value);
       if (next === hasVideo) return;
+      const focus = shadow.activeElement;
+      const focusInPlayback = panel.contains(focus) && !header.contains(focus)
+        && !householdControl?.contains(focus);
       hasVideo = next;
       root.dataset.video = String(hasVideo);
+      panel.setAttribute('aria-label', next ? 'Playback speed controls' : 'Netflix household');
+      if (!next) {
+        settingsPanel.hidden = true;
+        settingsToggle.setAttribute('aria-expanded', 'false');
+      }
       renderEnabledState();
       renderVisibility();
+      if (!next && focusInPlayback) {
+        checkboxInputs.get('sk-household-bypass')?.focus();
+      }
     }
 
     function setSettings(next) {
@@ -3954,7 +3969,7 @@ function createHostModule() {
     });
 
     const ready = app.start().catch((error) => {
-      if (globalThis.console?.warn) console.warn('[BingeKit] start failed', error);
+      if (globalThis.console?.warn) console.warn('[StreamCue] start failed', error);
     });
 
     // Popup-facing skip: resolves with the clicked action on a normal page and

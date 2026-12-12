@@ -278,7 +278,7 @@ function createHostModule() {
     });
 
     const ready = app.start().catch((error) => {
-      if (globalThis.console?.warn) console.warn('[BingeKit] start failed', error);
+      if (globalThis.console?.warn) console.warn('[StreamCue] start failed', error);
     });
 
     // Popup-facing skip: resolves with the clicked action on a normal page and

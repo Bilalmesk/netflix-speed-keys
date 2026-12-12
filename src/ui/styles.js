@@ -131,6 +131,10 @@ function createStylesModule() {
     .sk-pill[hidden],
     .sk-settings[hidden] { display: none; }
 
+    .sk-root[data-video="false"] :is(.sk-readout, .sk-slider, .sk-presets, .sk-actions, .sk-footer) {
+      display: none;
+    }
+
     .sk-header {
       display: flex;
       align-items: center;

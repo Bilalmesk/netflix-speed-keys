@@ -167,7 +167,7 @@ test('options page saves, persists, and resets settings', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
 
-  await expect(page.locator('.brand')).toContainText('BingeKit');
+  await expect(page.locator('.brand')).toContainText('StreamCue');
   await expect(page.locator('#step option')).toHaveCount(4);
 
   await page.selectOption('#step', '0.5');
@@ -204,7 +204,7 @@ test('popup explains when the active tab has no supported player', async () => {
   await expect(page.locator('#unsupported')).toBeVisible();
   await expect(page.locator('#supported')).toBeHidden();
   await expect(page.locator('#unsupported')).toContainText('No supported player here');
-  await expect(page.locator('#version')).toHaveText(/^v3\.0\.0$/);
+  await expect(page.locator('#version')).toHaveText(/^v3\.0\.1$/);
 
   await page.close();
 });
@@ -276,7 +276,7 @@ test('popup explains that the site has nothing to skip', async () => {
   await popup.reload();
 
   await expect(popup.locator('#supported')).toBeVisible();
-  await expect(popup.locator('#brand-label')).toHaveText('BingeKit');
+  await expect(popup.locator('#brand-label')).toHaveText('StreamCue');
   await expect(popup.locator('#skip-action')).toHaveText('Nothing to skip');
   await expect(popup.locator('#skip-action')).toBeDisabled();
   await expect(popup.locator('#netflix-panel')).toBeHidden();
@@ -286,7 +286,7 @@ test('popup explains that the site has nothing to skip', async () => {
   await page.close();
 });
 
-test('popup exposes Netflix household and binge controls outside watch pages', async () => {
+test('Netflix popup switches between household-only and playback controls', async () => {
   const page = await context.newPage();
   await page.goto(`https://www.netflix.com:${SITE_PORT}/browse`);
   await expect(page.locator('#speed-keys-dock')).toBeVisible();
@@ -305,10 +305,10 @@ test('popup exposes Netflix household and binge controls outside watch pages', a
   await expect(popup.locator('#supported')).toBeVisible();
   await expect(popup.locator('#site-label')).toHaveText('Netflix');
   await expect(popup.locator('#netflix-panel')).toBeVisible();
+  await expect(popup.locator('#household')).toBeVisible();
   await expect(popup.locator('#household')).not.toBeChecked();
-  await expect(popup.locator('#binge-next')).not.toBeChecked();
-
-  await popup.locator('#netflix-panel summary').click();
+  await expect(popup.locator('#player-panel')).toBeHidden();
+  await expect(popup.locator('#active-badge')).toBeHidden();
   await popup.locator('#household').check();
 
   await expect
@@ -321,6 +321,10 @@ test('popup exposes Netflix household and binge controls outside watch pages', a
     .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))
     .toBe('1');
 
+  // Netflix can navigate between browse and watch without reloading the document.
+  await page.evaluate(() => history.pushState({}, '', '/watch/123'));
+  await expect(popup.locator('#rate')).toBeVisible();
+  await expect(popup.locator('#skip-action')).toBeVisible();
   await popup.locator('#binge-panel summary').click();
   await popup.locator('#binge-next').check();
   await expect
@@ -330,6 +334,9 @@ test('popup exposes Netflix household and binge controls outside watch pages', a
     })
     .toBe(true);
 
+  await page.evaluate(() => history.pushState({}, '', '/browse'));
+  await expect(popup.locator('#player-panel')).toBeHidden();
+  await expect(popup.locator('#household')).toBeFocused();
   await popup.locator('#household').uncheck();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('speed-keys:household')))

@@ -19,7 +19,7 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
       if (!message || typeof message.type !== 'string') return false;
 
       if (message.type === 'speedkeys:get-state') {
-        host.ready.then(async () => {
+        host.ready.then(() => {
           const state = host.app.getState();
           sendResponse({
             ok: true,
@@ -32,6 +32,7 @@ if (!speedKeysExtensionWindow.__speedKeysStudioStarted && typeof chrome !== 'und
             binge: Array.isArray(host.site.binge) ? host.site.binge : [],
             rate: state.rate,
             settings: state.settings,
+            watchPage: host.site.isWatchPath(speedKeysExtensionWindow.location.pathname),
             active: state.active,
             video: state.video,
             enabled: state.enabled,

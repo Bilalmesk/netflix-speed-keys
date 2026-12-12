@@ -1,7 +1,7 @@
 'use strict';
 
 function createDockModule() {
-  const BRAND = 'BingeKit';
+  const BRAND = 'StreamCue';
 
   function createDock({
     site,
@@ -431,7 +431,7 @@ function createDockModule() {
     const collapseButton = element('button', {
       type: 'button',
       className: 'sk-icon sk-collapse',
-      'aria-label': 'Collapse speed controls',
+      'aria-label': 'Collapse controls',
       text: '⌄',
     });
     collapseButton.addEventListener('click', collapse);
@@ -754,10 +754,21 @@ function createDockModule() {
     function setVideo(value) {
       const next = Boolean(value);
       if (next === hasVideo) return;
+      const focus = shadow.activeElement;
+      const focusInPlayback = panel.contains(focus) && !header.contains(focus)
+        && !householdControl?.contains(focus);
       hasVideo = next;
       root.dataset.video = String(hasVideo);
+      panel.setAttribute('aria-label', next ? 'Playback speed controls' : 'Netflix household');
+      if (!next) {
+        settingsPanel.hidden = true;
+        settingsToggle.setAttribute('aria-expanded', 'false');
+      }
       renderEnabledState();
       renderVisibility();
+      if (!next && focusInPlayback) {
+        checkboxInputs.get('sk-household-bypass')?.focus();
+      }
     }
 
     function setSettings(next) {

@@ -35,7 +35,9 @@
     siteEnabled: document.getElementById('site-enabled'),
     siteEnabledLabel: document.getElementById('site-enabled-label'),
     skipAction: document.getElementById('skip-action'),
+    playerPanel: document.getElementById('player-panel'),
     netflixPanel: document.getElementById('netflix-panel'),
+    householdDetails: document.querySelector('#netflix-panel details'),
     household: document.getElementById('household'),
     bingePanel: document.getElementById('binge-panel'),
     hint: document.getElementById('hint'),
@@ -133,6 +135,21 @@
     elements.activeBadge.textContent = active ? 'Player ready' : 'Open a video';
     elements.activeBadge.dataset.active = String(active);
 
+    const isNetflix = state.site.id === 'netflix';
+    const householdOnly = isNetflix && state.watchPage === false;
+    const focusInPlayer = elements.playerPanel.contains(document.activeElement);
+    elements.netflixPanel.hidden = !isNetflix;
+    elements.household.checked = state.settings?.householdBypass === true;
+    if (householdOnly && !elements.playerPanel.hidden) {
+      elements.householdDetails.open = true;
+    }
+    elements.playerPanel.hidden = householdOnly;
+    elements.activeBadge.hidden = householdOnly;
+    if (householdOnly) {
+      if (focusInPlayer) elements.household.focus();
+      return;
+    }
+
     renderPresets();
 
     const current = state.rate ?? 1;
@@ -151,15 +168,11 @@
     elements.siteEnabled.checked = enabled;
     elements.siteEnabledLabel.textContent = `Enable on ${state.site.label}`;
 
-    const isNetflix = state.site.id === 'netflix';
-    elements.netflixPanel.hidden = !isNetflix;
-    elements.household.checked = state.settings?.householdBypass === true;
-
     renderBinge();
     renderSkippable();
 
     if (!enabled) {
-      elements.hint.textContent = `BingeKit is off. Re-enable to apply ${rate.formatRate(current)}.`;
+      elements.hint.textContent = `StreamCue is off. Re-enable to apply ${rate.formatRate(current)}.`;
     } else if (!active) {
       elements.hint.textContent = 'Open a video to apply speed.';
     } else {
@@ -215,21 +228,21 @@
   async function patchSettings(patch) {
     if (!state) return null;
 
-    state.settings = settingsApi.mergeSettings(state.settings, patch);
-    render();
-
     try {
       const response = await send({ type: 'speedkeys:set-settings', patch });
-      if (response?.settings) {
-        state.settings = response.settings;
-        state.enabled = settingsApi.isSiteEnabled(response.settings, state.site.id);
+      if (!response?.ok || !response.settings) {
+        render();
+        setStatus('Could not save settings. Try again.');
+        return false;
       }
+      state.settings = response.settings;
+      state.enabled = settingsApi.isSiteEnabled(response.settings, state.site.id);
       render();
-      return response;
+      return true;
     } catch {
-      setStatus('Reload the video tab to reconnect.');
-      await refresh();
-      return null;
+      render();
+      setStatus('Reload the tab to reconnect.');
+      return false;
     }
   }
 
@@ -237,18 +250,16 @@
     if (!state) return;
 
     const enabled = elements.siteEnabled.checked;
-    // Update the local view first: patchSettings renders immediately, and a
-    // stale state would flip the checkbox back under the pointer.
-    state.enabled = enabled;
-    await patchSettings({ perSite: { [state.site.id]: enabled } });
-    render();
-    setStatus(enabled ? 'Enabled on this site.' : 'Disabled on this site.');
+    if (await patchSettings({ perSite: { [state.site.id]: enabled } })) {
+      setStatus(enabled ? 'Enabled on this site.' : 'Disabled on this site.');
+    }
   });
 
   elements.household.addEventListener('change', async () => {
     const value = elements.household.checked;
-    await patchSettings({ householdBypass: value });
-    setStatus(value ? 'Household check bypass on.' : 'Household check bypass off.');
+    if (await patchSettings({ householdBypass: value })) {
+      setStatus(value ? 'Household check bypass on.' : 'Household check bypass off.');
+    }
   });
 
   for (const [key, setting] of BINGE_INPUTS) {

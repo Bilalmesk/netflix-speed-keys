@@ -1,6 +1,6 @@
 # Privacy
 
-BingeKit does not collect, transmit, sell, or share personal data.
+StreamCue does not collect, transmit, sell, or share personal data.
 
 ## What is stored
 
