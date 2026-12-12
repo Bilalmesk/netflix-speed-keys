@@ -145,6 +145,8 @@
     }
     elements.playerPanel.hidden = householdOnly;
     elements.activeBadge.hidden = householdOnly;
+    elements.hint.hidden = householdOnly || (active && state.enabled);
+    elements.skipAction.hidden = !state.binge?.length && !state.skippable;
     if (householdOnly) {
       if (focusInPlayer) elements.household.focus();
       return;
@@ -175,8 +177,6 @@
       elements.hint.textContent = `StreamCue is off. Re-enable to apply ${rate.formatRate(current)}.`;
     } else if (!active) {
       elements.hint.textContent = 'Open a video to apply speed.';
-    } else {
-      elements.hint.textContent = 'Subtitles follow the video clock.';
     }
   }
 

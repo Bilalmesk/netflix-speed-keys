@@ -63,18 +63,17 @@ Prime Video intentionally ignores browse pages and the muted hero trailer. The k
 ## Install the userscript
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. Open the Tampermonkey dashboard → **Utilities → Import from file**.
-3. Select `netflix-speed.user.js`.
-4. Open a video on any supported site, click the player once, and press `+`.
+2. [Open the userscript on GitHub](https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js) and confirm **Install** or **Update** in Tampermonkey.
+3. Reload your streaming tabs.
 
 The userscript keeps its original `@name`/`@namespace` (`Netflix Speed Keys`) so Tampermonkey updates an existing install in place; its header description and the in-page UI say **StreamCue**.
 
-> Import from the file, or paste from a plain text editor. A stray line such as `line 8` inside the `==UserScript==` header prevents Tampermonkey from running the script.
+If you imported an older file, use the link above once. With automatic updates enabled, Tampermonkey checks the main branch for newer versions and downloads them from the same URL.
 
 ## Install the extension
 
 1. Open `brave://extensions` in Brave, `chrome://extensions` in Chrome, or `edge://extensions` in Edge.
-2. Get the extension ZIP from the [StreamCue release](https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.1) and extract it. If you cloned the repository, use its `netflix-speed-extension` folder.
+2. Get the extension ZIP from the [StreamCue release](https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2) and extract it. If you cloned the repository, use its `netflix-speed-extension` folder.
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the folder containing `manifest.json`.
 5. Reload any open streaming tabs.
@@ -84,7 +83,7 @@ To update an existing unpacked install, replace the files in its existing folder
 The extension uses `chrome.storage.sync` for settings and `localStorage` for the speed on each site. Its popup and options page are the quickest way to change preferences.
 
 <p align="center">
-  <img src="docs/screenshots/popup.png" alt="StreamCue extension popup with YouTube selected" width="320" />
+  <img src="docs/screenshots/popup.png" alt="StreamCue extension popup with YouTube selected" width="356" />
 </p>
 
 > Install either the userscript or the extension, not both. Running both makes every key press count twice.
@@ -154,6 +153,7 @@ Generated files are committed so the userscript and unpacked extension work with
 
 ## Changelog
 
+- **3.0.2** — Redesigned the popup with service colors, larger speed controls, and labeled switches. Tampermonkey checks GitHub for updates.
 - **3.0.1** — Renamed to StreamCue. The Netflix popup opens directly to the household setting outside watch pages and shows playback controls on watch pages.
 - **3.0.0** — Renamed BingeKit. Multilingual skip matching, broader skip-control discovery, Crunchyroll cross-origin Vilos player bridge, Netflix household switch on ordinary pages and in the popup, redesigned popup with binge controls, YouTube wheel volume, Netflix double-click fullscreen, early household-flag mirror.
 - **2.1.0** — Binge kit: auto-skip intro/recap/credits, next episode, and "still watching" dismissal; `S` manual skip; `J`/`L` ±10s seek (not on YouTube); mouse-wheel volume; double-click fullscreen; dock settings groups; opt-in Netflix household-check bypass.

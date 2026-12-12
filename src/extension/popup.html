@@ -46,21 +46,23 @@
         </div>
 
         <div id="player-panel">
-          <div class="rate-display">
-            <output id="rate" class="rate" aria-live="polite">1×</output>
-            <span class="rate-caption">playback speed</span>
-          </div>
-
-          <div id="presets" class="presets" aria-label="Speed presets"></div>
-
-          <div class="controls">
-            <button id="minus" type="button" class="icon-button" aria-label="Slow down">−</button>
-            <button id="reset" type="button" class="secondary">Reset</button>
-            <button id="plus" type="button" class="icon-button" aria-label="Speed up">+</button>
+          <div class="speed-card">
+            <div class="rate-display">
+              <button id="minus" type="button" aria-label="Slow down">−</button>
+              <div>
+                <output id="rate" class="rate" aria-live="polite">1×</output>
+                <span class="rate-caption">Playback speed</span>
+              </div>
+              <button id="plus" type="button" aria-label="Speed up">+</button>
+            </div>
+            <div class="presets">
+              <div id="presets" role="group" aria-label="Speed presets"></div>
+              <button id="reset" type="button">Reset</button>
+            </div>
           </div>
 
           <label class="toggle">
-            <input id="site-enabled" type="checkbox" />
+            <input id="site-enabled" type="checkbox" role="switch" />
             <span id="site-enabled-label">Enable on this site</span>
           </label>
 
@@ -68,47 +70,46 @@
 
           <div id="binge-panel" class="section-card" hidden>
             <details>
-              <summary>Binge automation</summary>
+              <summary>Auto-skip &amp; playback</summary>
               <label class="toggle">
-                <input id="binge-intro" type="checkbox" />
+                <input id="binge-intro" type="checkbox" role="switch" />
                 <span>Skip intro</span>
               </label>
               <label class="toggle">
-                <input id="binge-recap" type="checkbox" />
+                <input id="binge-recap" type="checkbox" role="switch" />
                 <span>Skip recap</span>
               </label>
               <label class="toggle">
-                <input id="binge-credits" type="checkbox" />
+                <input id="binge-credits" type="checkbox" role="switch" />
                 <span>Skip credits</span>
               </label>
               <label class="toggle">
-                <input id="binge-next" type="checkbox" />
+                <input id="binge-next" type="checkbox" role="switch" />
                 <span>Auto next episode</span>
               </label>
               <label class="toggle">
-                <input id="binge-still" type="checkbox" />
+                <input id="binge-still" type="checkbox" role="switch" />
                 <span>Dismiss "still watching"</span>
               </label>
             </details>
           </div>
 
-          <p id="hint" class="hint">Subtitles follow the video clock.</p>
         </div>
 
         <div id="netflix-panel" class="section-card" hidden>
           <details>
             <summary>Netflix household</summary>
             <label class="toggle">
-              <input id="household" type="checkbox" />
+              <input id="household" type="checkbox" role="switch" />
               <span>Skip the household check</span>
             </label>
             <p class="section-note">
-              Off by default. Patches Netflix's own GraphQL responses locally; nothing leaves this
-              page. Unofficial workaround, use at your own risk.
+              This unofficial option is off by default. It changes how the browser handles Netflix household prompts.
             </p>
           </details>
         </div>
 
+        <p id="hint" class="hint" hidden></p>
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </section>
 

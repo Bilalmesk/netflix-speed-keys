@@ -1,4 +1,4 @@
-/* BingeKit — product site
+/* StreamCue — product site
    A playback-room aesthetic: filmstrip edges, editorial type,
    one live dock, and a speed rail. */
 
@@ -1261,6 +1261,51 @@ kbd {
 }
 
 /* Install */
+
+.popup-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.popup-gallery figure {
+  margin: 0;
+}
+
+.popup-gallery img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  margin-bottom: 20px;
+}
+
+.popup-gallery figcaption {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.popup-gallery strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text);
+  font: 700 21px var(--font-display);
+}
+
+@media (max-width: 1050px) {
+  .popup-gallery {
+    grid-template-columns: repeat(2, minmax(0, 356px));
+    justify-content: center;
+  }
+}
+
+@media (max-width: 620px) {
+  .popup-gallery {
+    grid-template-columns: minmax(0, 356px);
+    gap: 36px;
+  }
+}
 
 .install-grid {
   display: grid;

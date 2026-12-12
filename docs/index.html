@@ -66,6 +66,7 @@
         <nav class="site-nav" aria-label="Primary">
           <a href="#dock">The dock</a>
           <a href="#sites">Sites</a>
+          <a href="#popup">Popup</a>
           <a href="#install">Install</a>
           <a href="#questions">Questions</a>
         </nav>
@@ -95,7 +96,7 @@
           <div class="hero-copy">
             <p class="version-line">
               <span class="status-dot" aria-hidden="true"></span>
-              <span>v3.0.1</span>
+              <span>v3.0.2</span>
             </p>
 
             <h1 id="hero-title">Watch at your speed. <br />Read at the same time.</h1>
@@ -108,10 +109,9 @@
             <div class="hero-actions">
               <a
                 class="button"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.1/netflix-speed.user.js"
-                download
+                href="https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js"
               >
-                Get the userscript
+                Install userscript
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
                 </svg>
@@ -452,7 +452,7 @@
               <div>
                 <h3>Private by default</h3>
                 <p>
-                  No analytics, no accounts, no remote calls. Speed and settings stay in
+                  StreamCue collects no viewing history. Speed and settings stay in
                   local or synced browser storage.
                 </p>
               </div>
@@ -461,11 +461,42 @@
         </div>
       </section>
 
+      <section id="popup" class="section" aria-labelledby="popup-title">
+        <div class="shell">
+          <div class="section-head">
+            <p class="section-label"><span aria-hidden="true"></span> extension popup</p>
+            <h2 id="popup-title">Controls for each player</h2>
+            <p class="section-lede">
+              Open StreamCue from the toolbar to adjust speed, choose a preset, or turn
+              controls off for the current site. The skip button follows the action available in the player.
+            </p>
+          </div>
+          <div class="popup-gallery">
+            <figure>
+              <img src="screenshots/popup-netflix.png" alt="Netflix popup with Skip intro and household settings" loading="lazy" width="356" height="524" />
+              <figcaption><strong>Netflix</strong>Skip intros and recaps or start the next episode. Outside watch pages, only the household setting appears.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/popup-crunchyroll.png" alt="Crunchyroll speed presets and auto-skip controls" loading="lazy" width="356" height="471" />
+              <figcaption><strong>Crunchyroll</strong>Skip intros and credits, then choose whether to start the next episode automatically.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/popup-primevideo.png" alt="Prime Video playback controls and skip action" loading="lazy" width="356" height="471" />
+              <figcaption><strong>Prime Video</strong>Open the full player to skip intros, recaps, and credits or dismiss the still-watching prompt.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/popup.png" alt="YouTube popup with the 1.25× preset selected" loading="lazy" width="356" height="380" />
+              <figcaption><strong>YouTube</strong>Step up or down, pick a preset, or reset to 1×. YouTube handles its own J and L shortcuts.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
       <section id="install" class="section section--install" aria-labelledby="install-title">
         <div class="shell">
           <div class="section-head">
             <p class="section-label"><span aria-hidden="true"></span> install</p>
-            <h2 id="install-title">Pick your lane.</h2>
+            <h2 id="install-title">Install StreamCue</h2>
             <p class="section-lede">
               Use Tampermonkey for the userscript or load the extension in Brave, Chrome,
               or Edge for a toolbar popup and synced settings. On Netflix browse pages, the
@@ -482,21 +513,20 @@
               </div>
               <ol class="install-steps">
                 <li><span>Install Tampermonkey.</span></li>
-                <li><span>Import <code>netflix-speed.user.js</code>.</span></li>
+                <li><span>Choose Install userscript and confirm in Tampermonkey.</span></li>
                 <li><span>Open a video and press <kbd>+</kbd>.</span></li>
               </ol>
               <a
                 class="button button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.1/netflix-speed.user.js"
-                download
+                href="https://github.com/Bilalmesk/netflix-speed-keys/raw/refs/heads/main/netflix-speed.user.js"
               >
-                Download userscript
+                Install userscript
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16h12" />
                 </svg>
               </a>
               <p class="install-note">
-                The script keeps its original name, so an existing install updates in place.
+                Imported an older copy? Install this version once to enable updates from GitHub. Tampermonkey lists it as Netflix Speed Keys.
               </p>
             </article>
 
@@ -513,7 +543,7 @@
               </ol>
               <a
                 class="button button--outline button--wide"
-                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.1/streamcue-3.0.1.zip"
+                href="https://github.com/Bilalmesk/netflix-speed-keys/releases/download/v3.0.2/streamcue-3.0.2.zip"
                 download
               >
                 Download extension
@@ -529,7 +559,7 @@
 
           <p class="install-footnote">
             Install one, not both. Both control the same video element.
-            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.1" target="_blank" rel="noreferrer">View the release notes</a>.
+            <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2" target="_blank" rel="noreferrer">View the release notes</a>.
           </p>
         </div>
       </section>
@@ -629,12 +659,12 @@
 
         <nav class="footer-nav" aria-label="Footer">
           <a href="https://github.com/Bilalmesk/netflix-speed-keys" target="_blank" rel="noreferrer">GitHub</a>
-          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.1" target="_blank" rel="noreferrer">Release</a>
+          <a href="https://github.com/Bilalmesk/netflix-speed-keys/releases/tag/v3.0.2" target="_blank" rel="noreferrer">Release</a>
           <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a>
           <a href="https://github.com/Bilalmesk/netflix-speed-keys/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
         </nav>
 
-        <p class="footer-meta">v3.0.1 <span aria-hidden="true">/</span> no trackers</p>
+        <p class="footer-meta">v3.0.2 <span aria-hidden="true">/</span> no trackers</p>
       </div>
     </footer>
 
